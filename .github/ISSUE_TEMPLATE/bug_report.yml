@@ -1,0 +1,22 @@
+name: Bug report
+description: Report a reproducible problem using synthetic data.
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Release and environment
+      description: Version, macOS and Python versions; panel USB ID/firmware if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Steps, expected behavior and actual behavior. Use synthetic data; omit credentials, personal paths and session names.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Inspected evidence
+      description: Optional minimal scrubbed output or screenshot. Security issues belong in the process described by SECURITY.md.

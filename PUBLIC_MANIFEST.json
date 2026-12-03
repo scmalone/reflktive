@@ -1,0 +1,897 @@
+{
+  "files": {
+    ".github/ISSUE_TEMPLATE/bug_report.yml": {
+      "mode": 420,
+      "sha256": "8dbc49668c715b65e9dcb144a9fcde35401c6f9b76f78826eda91e4e21580fc3"
+    },
+    ".github/PULL_REQUEST_TEMPLATE.md": {
+      "mode": 420,
+      "sha256": "097dfee62c506748600c59a52951deb152e8f3654ff1c10687abe462e5f4f9ce"
+    },
+    ".github/index.md": {
+      "mode": 420,
+      "sha256": "3b4b3ed25602c222c2e556e34d03634f567883fa75d2e4021d9a85cbe900b483"
+    },
+    ".github/workflows/public-checks.yml": {
+      "mode": 420,
+      "sha256": "d2322e65bd354ccb425700fd489e33e580398e53e272444c81a99536865292c3"
+    },
+    ".gitignore": {
+      "mode": 420,
+      "sha256": "8094aacd90cdd897a057027824f35ffe1fd26d524dfe98cedfa3283075cec16f"
+    },
+    "AGENTS.md": {
+      "mode": 420,
+      "sha256": "c1f6bfa09b1d47b42835b96a92776e93f7b27cd8295078d3acff9c68956fb806"
+    },
+    "CHANGELOG.md": {
+      "mode": 420,
+      "sha256": "008c4bd8f1922c6723ddab1dc0787dc2e811abf015b734873c2b91207dc061ef"
+    },
+    "CLAUDE.md": {
+      "mode": 420,
+      "sha256": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49"
+    },
+    "CONTRIBUTING.md": {
+      "mode": 420,
+      "sha256": "c3e175bcf55e478569b03afb1c53385ffdaeef9000a015fce3faf919fc63a7c8"
+    },
+    "LICENSE": {
+      "mode": 420,
+      "sha256": "e470549ffadb42669c0b2ff62b891b34f36dd0990b4f85f7781977dc02176d00"
+    },
+    "LICENSES/CC0-1.0.txt": {
+      "mode": 420,
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+    },
+    "LICENSES/GPL-3.0-or-later.txt": {
+      "mode": 420,
+      "sha256": "8b1ba204bb69a0ade2bfcf65ef294a920f6bb361b317dba43c7ef29d96332b9b"
+    },
+    "LICENSES/MIT.txt": {
+      "mode": 420,
+      "sha256": "e470549ffadb42669c0b2ff62b891b34f36dd0990b4f85f7781977dc02176d00"
+    },
+    "LICENSES/index.md": {
+      "mode": 420,
+      "sha256": "8d80cbb9e4c7561110c802d189596c001097179befc0dc462bbd58427b25e76f"
+    },
+    "MANIFEST.in": {
+      "mode": 420,
+      "sha256": "d5728dcad32f7b83a1800d559af418f393b39504e9fc5256087f97f57751d7d9"
+    },
+    "README.md": {
+      "mode": 420,
+      "sha256": "8805209f1edf7bc809b5d50c90c54699cf49addeb13131de62efe028fff6eacb"
+    },
+    "SECURITY.md": {
+      "mode": 420,
+      "sha256": "fd112bbf649309013ee30f400c9a4fc5fc81995c13d3cc0b40c89191118c6cab"
+    },
+    "STATE.md": {
+      "mode": 420,
+      "sha256": "06cf5a8433bd2e1a4a3bb7a05fe3af65e346399bb1833df346a49ea0eb89ad35"
+    },
+    "THIRD_PARTY_NOTICES.md": {
+      "mode": 420,
+      "sha256": "e3cd6b60a641d015bdc6dcbeeb57dd38511ec8b3da208d570528ca557f95e6cf"
+    },
+    "constraints-release.txt": {
+      "mode": 420,
+      "sha256": "e2ffbfa8911a61a6bc4844a9071ef356239fa41b818aa60ed40045ee804fd26b"
+    },
+    "docs/architecture.md": {
+      "mode": 420,
+      "sha256": "2ac92bcce87fac8af41645232005f934d550d2f871eb2837024919b93fa3d7d0"
+    },
+    "docs/configuration.md": {
+      "mode": 420,
+      "sha256": "9e6f07353c0d4966727b8d58710f74b426e6084773948a6f9111f1692c6567a0"
+    },
+    "docs/how-it-was-built.md": {
+      "mode": 420,
+      "sha256": "6cb0df2af6ed01ab7cb8d33c50c22efeeed45cf9ccb5bf1fecd5e5e315fe6bfe"
+    },
+    "docs/images/index.md": {
+      "mode": 420,
+      "sha256": "79d6c941568b4723c5fbd892e2c55162dc83b243ba8a64d4629fe5ef727b0a10"
+    },
+    "docs/images/open-canvas-demo.gif": {
+      "mode": 420,
+      "sha256": "fd533497ba5ae3719ba37bbec312cc7d2a5ae79f4fec3fa28357449ec44076ab"
+    },
+    "docs/images/open-canvas-preview.png": {
+      "mode": 420,
+      "sha256": "2788fe2e4f8e61535ffd3dbd9471e7bdea7d45189f350e152e7fc99a17d30c2c"
+    },
+    "docs/index.md": {
+      "mode": 420,
+      "sha256": "67f4ee9fb105b4a7616d9b987dda98f6c0a64f30ea7520d1a8c514b085abfcec"
+    },
+    "index.md": {
+      "mode": 420,
+      "sha256": "20359acea24edd5713a25fb7170a73355a4b490a5d58ffd9a9963cf366f70279"
+    },
+    "pyproject.toml": {
+      "mode": 420,
+      "sha256": "3bb26d63db93ca6fab7fa374b07c3a7ea5f3fe7881e28d8d7612908134f05a20"
+    },
+    "pytest.ini": {
+      "mode": 420,
+      "sha256": "39af38f6436b9f48186a7e671e4a3405643979f76c987229d15c54e1df14fe7b"
+    },
+    "requirements-dev.txt": {
+      "mode": 420,
+      "sha256": "87752407fc57a19f1404dc85abcf54aa884bd7e7b30234df3fe69717317f5224"
+    },
+    "requirements-runtime.txt": {
+      "mode": 420,
+      "sha256": "ccf09b3b33b66edb4c7bbdcb5121c6bc7d754906dd0928e4f50a7ded1505e258"
+    },
+    "requirements-test.txt": {
+      "mode": 420,
+      "sha256": "ec43ce5c3113680288c47939d49a767bdf897fee3f2d602fcc9c9945374df504"
+    },
+    "scripts/Reflktive.command": {
+      "mode": 493,
+      "sha256": "7410516f7d415a3d23918565e9062ff2f81d8b2a7c558f908b71261b917d4b4e"
+    },
+    "scripts/acceptance-studio-open-canvas-browser.py": {
+      "mode": 420,
+      "sha256": "af9a65476ed44fb0fd5ec8d89cfafe6b3263b802c6bfb2211fa2fabf1c1e8751"
+    },
+    "scripts/acceptance-studio-s05a-console-browser.py": {
+      "mode": 420,
+      "sha256": "9dee8fa840ba92b690b5af341f01d412a4fbd996ccdcd75495db6cc58e516b29"
+    },
+    "scripts/acceptance-studio-ws-closed-browser.py": {
+      "mode": 420,
+      "sha256": "a1befee025fb8ad7f916590eb68e0b2163f3b68b51f37e8bdf488ec7208dbbde"
+    },
+    "scripts/acceptance-video-browser.py": {
+      "mode": 493,
+      "sha256": "6ccd4331342e9e249c034300c114852c4432111e2e4064a5a45f7aaf920a85e8"
+    },
+    "scripts/benchmark-panel-rate.py": {
+      "mode": 420,
+      "sha256": "133350eeed49e98cc6d489bc4a4c56f00598b977b3eea806070a958dd70df0a0"
+    },
+    "scripts/bootstrap-studio.sh": {
+      "mode": 493,
+      "sha256": "a3725f6a8884edf29f6c5f4bd3b6feee965f85ffd0398978fd8c079c5e1a743e"
+    },
+    "scripts/check-installation.py": {
+      "mode": 420,
+      "sha256": "fd7eb24ad493ad2d040d6d8dd23f48c70c6688a351bfa16a9a188329726deedb"
+    },
+    "scripts/claude-code-hook.py": {
+      "mode": 493,
+      "sha256": "0ea3a2ec29f49a3d89c1916a22995a22b8dabfa5e8383e5072554dceaa79c39b"
+    },
+    "scripts/notify-studio.sh": {
+      "mode": 493,
+      "sha256": "afb702a6da4ee191543b92159a6f35a84b09b45ad8c6f6d2c15ca05938b1550b"
+    },
+    "scripts/preflight-studio.sh": {
+      "mode": 493,
+      "sha256": "3c31ba78aa7f3f652a0fdd45ee2d57a9fa9046108b3558a92dfce097b6df887b"
+    },
+    "scripts/procargs.py": {
+      "mode": 420,
+      "sha256": "09ee5c6956d27a2372dc744397d22de4cd756cb7003b9722bb92eaabe3ef6f9c"
+    },
+    "scripts/replay-events.py": {
+      "mode": 420,
+      "sha256": "c01c5f92576d4ab5926399e913bda102f9dfe6218cbf2d4239a59ba8b6acd35a"
+    },
+    "scripts/studioctl": {
+      "mode": 493,
+      "sha256": "18050ff81fe3ecfa63c831ee95b5afeb9d152cabea9f512b61ce2674ec572c15"
+    },
+    "source-settings.example.json": {
+      "mode": 420,
+      "sha256": "2600a18d94cfe5edde1eab6c40899a045a1d0c2799569194add7cead27b96fe7"
+    },
+    "studio/__init__.py": {
+      "mode": 420,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "studio/benchmark.py": {
+      "mode": 420,
+      "sha256": "b3764736ce48510b51d4024642f3161af9c6d1ca0fb7e3813e761f5d04d7bcbb"
+    },
+    "studio/display.py": {
+      "mode": 420,
+      "sha256": "4009a1fb5ed618158c1e182198b071ed6523aa48d7986dab25b455db299fb4e5"
+    },
+    "studio/events.py": {
+      "mode": 420,
+      "sha256": "f558e862d554ef19f65f3a604de5dadd91e2a7a6dc106da5c5acbd5e856f85e4"
+    },
+    "studio/frame_sender.py": {
+      "mode": 420,
+      "sha256": "5360f6705af2ad489b0b71ae85807992cb369d03d16e6129885f35eca1df95de"
+    },
+    "studio/index.html": {
+      "mode": 420,
+      "sha256": "89bb8ad7638c9081855ff037f6467a6ffa483c3051ebaaf65821f8c23f885cf3"
+    },
+    "studio/local_access.py": {
+      "mode": 420,
+      "sha256": "0349e053c0ce043ba6556825772f12c34e9d8245871a299d52001b425c7e09b6"
+    },
+    "studio/main.py": {
+      "mode": 420,
+      "sha256": "15fd2ef6df55b1c442eeae2a723df33df5e2d847740919d2d106b64373d02afd"
+    },
+    "studio/media.py": {
+      "mode": 420,
+      "sha256": "72ae28a07b8b752ae503a8fc1b38f4865e5d4032388021f1d54137e332b9b09f"
+    },
+    "studio/native_panel_sender.py": {
+      "mode": 420,
+      "sha256": "ebb81df377303722b820a56b11300e9667509204098384cb9c69f8b14240fb98"
+    },
+    "studio/normal_editor.py": {
+      "mode": 420,
+      "sha256": "a7507eb2c28af0eb869ce6c7aa207c9409086aebd1eab8a7d1f02d0cdedde492"
+    },
+    "studio/ops.py": {
+      "mode": 420,
+      "sha256": "9e09cb01ba2b39f2c103aca41eae6945bdfd00629b15f1dfc9b517f6718d807e"
+    },
+    "studio/panel_driver.py": {
+      "mode": 420,
+      "sha256": "0984f4c764027d88871941ce78210bfc4ebed829619521387b997bb5ac5e08f9"
+    },
+    "studio/preview_fixtures.py": {
+      "mode": 420,
+      "sha256": "8f6d277d5c820d8f4b48f62f6dcaa1870a6e4c64116cfa9acfd4e9171484bfb6"
+    },
+    "studio/recorder.py": {
+      "mode": 420,
+      "sha256": "3f1f959b61a92fcd26196d81297b92f380ef2eec8e9a70075a0b1e8adc383491"
+    },
+    "studio/render.py": {
+      "mode": 420,
+      "sha256": "894d5080cf866b8ae6c2e2b514dc7e3d6dca492e41cb279b069fab631520fe24"
+    },
+    "studio/replay.py": {
+      "mode": 420,
+      "sha256": "368d26fc0cccdc50ca46845227c7c0a418d9d4d67db763985e94303003098f0b"
+    },
+    "studio/runtime.py": {
+      "mode": 420,
+      "sha256": "a1fe921411a4b74c4dbbd8b971bd5de249e135e2c5b470e123167a9f008ed006"
+    },
+    "studio/sample-photos/LICENSES.md": {
+      "mode": 420,
+      "sha256": "00433fe3269ba95dc1f3e00e59b9febbd28691ca78460beaeeb14305baf058d1"
+    },
+    "studio/sample-photos/index.md": {
+      "mode": 420,
+      "sha256": "2feff4e3684838bc13884cd8aba40410ec457d1cdbe5a3a8a8e37d833d08e6df"
+    },
+    "studio/sample-photos/nature-forest-path.jpg": {
+      "mode": 420,
+      "sha256": "142b4947febbc538ee8a9947368757481d5c9cb8df06b6e969a46beb36e167d3"
+    },
+    "studio/sample-photos/nature-mountain-lake.jpg": {
+      "mode": 420,
+      "sha256": "34b1ca11ffc0c6dffe50255e640f55a74fadc4c64158d369bbdef6ee7711218b"
+    },
+    "studio/sample-photos/nature-sunset-beach.jpg": {
+      "mode": 420,
+      "sha256": "c37163e8237f803c642d427402eb39306c74a44414b86f427c0661bfc22b2cd2"
+    },
+    "studio/sample-photos/nature-sunset-coast.jpg": {
+      "mode": 420,
+      "sha256": "522ca9a1d00f3dc946311a7fa99ae07ae123ade5e97b285364b12cf69f4be379"
+    },
+    "studio/sample-photos/nature-waterfall.jpg": {
+      "mode": 420,
+      "sha256": "d932d6704d7ce36b65747971cbc1782b6b1708591ceb5f0e67e0a0f51c231ec1"
+    },
+    "studio/sample-photos/pet-cat-grass.jpg": {
+      "mode": 420,
+      "sha256": "635e710f9a742731625565250dabd40dfa6e0d620e85b73916998666ed272863"
+    },
+    "studio/sample-photos/pet-dog-road.jpg": {
+      "mode": 420,
+      "sha256": "e0b3f1900609ee72feab4eefe4a7623c21bbbe09a9f04e5c4171ccde27f968f6"
+    },
+    "studio/sample-photos/pet-kitten.jpg": {
+      "mode": 420,
+      "sha256": "1e05ff276fb64f91ece06d2a25c7fd59db4c649f360850e61d67968fd9cc5086"
+    },
+    "studio/sample-photos/pet-puppy.jpg": {
+      "mode": 420,
+      "sha256": "67f6e41a8593bcfce7ef31c603694baff920e35293ff14a0187a656eb6c1ce8a"
+    },
+    "studio/sandbox_browser.py": {
+      "mode": 420,
+      "sha256": "eabdc02c669f13bc6d71951abe0f714da61e043c669b0858079d99b5217e02b1"
+    },
+    "studio/scene.py": {
+      "mode": 420,
+      "sha256": "32ccf4c451e0ccd2adbb526a4924a329400d1ec1ea1f024da158b0a7dbd05139"
+    },
+    "studio/server.py": {
+      "mode": 420,
+      "sha256": "8066918c9efcead205c48a7986ef1dfbcbddec37c7b9fb638dce10ae28487bc5"
+    },
+    "studio/service_alert.py": {
+      "mode": 420,
+      "sha256": "13a84281d4d109f08b379a361523d6b8bbb65675eb0298e20a24dba4038b7b4a"
+    },
+    "studio/sources/__init__.py": {
+      "mode": 420,
+      "sha256": "15249d2b0160fdc5d2ef1cbf24ddd8922535dfdb7a68d7aa39754740ffbdfb75"
+    },
+    "studio/sources/builtin.py": {
+      "mode": 420,
+      "sha256": "98eeb56b17c9126d92fef558c190b956749a94639a8ba954ae997482439d9540"
+    },
+    "studio/sources/context.py": {
+      "mode": 420,
+      "sha256": "447de893c056e383ac7554aedf49481e8d99816c3c52579eb753cb8993e8810b"
+    },
+    "studio/sources/fixtures.py": {
+      "mode": 420,
+      "sha256": "5a44bf1755bd1be91f89886ad2f3a4661befb1a1f51cf3e8b804ed275b6e0c6f"
+    },
+    "studio/sources/model.py": {
+      "mode": 420,
+      "sha256": "2d31bdc21e6225e1a7cf40f52184f2209355fbb443b16460ace8711588b4892c"
+    },
+    "studio/sources/news.py": {
+      "mode": 420,
+      "sha256": "70886d9d7449883e170f2b59392bfe38eef876d2f142b3082c153b086d99d532"
+    },
+    "studio/sources/public_settings.py": {
+      "mode": 420,
+      "sha256": "3076affbc6c2a522178385806a548976e04da0a79ba7db66b7f5ac2f31d79972"
+    },
+    "studio/sources/registry.py": {
+      "mode": 420,
+      "sha256": "8ac626865b593481b010be77ae8a9ed0bed870c5a9e6c8609ba4187856b48767"
+    },
+    "studio/sources/runner.py": {
+      "mode": 420,
+      "sha256": "9c3162a30f7b4403394552ecc50e9aaea7c2949182e55c2a12845fb2c54a5b15"
+    },
+    "studio/sources/service_status.py": {
+      "mode": 420,
+      "sha256": "06cf75bae39f9757479d8fe396e7b3748ba4befd0588b73fd9c1a0b196a8c18b"
+    },
+    "studio/sources/sessions.py": {
+      "mode": 420,
+      "sha256": "6d257414cdea3ba0b7705af3df3d872cedefddfe228bc125a2d50e686fd8de12"
+    },
+    "studio/sources/sports_scores.py": {
+      "mode": 420,
+      "sha256": "13f991be95111e4583c16508e5d19101266a8b2f8c2189de86dff226a358b6d9"
+    },
+    "studio/sources/system.py": {
+      "mode": 420,
+      "sha256": "5fb40e3e4b306865734e33f35516897496a76eafef71b32aa306ad35d6238f7c"
+    },
+    "studio/sources/usage.py": {
+      "mode": 420,
+      "sha256": "78a322d00fe6c02a4c7dc0e89f09f030f65b713f1e66a8991f6090e3f351cec6"
+    },
+    "studio/sources/weather.py": {
+      "mode": 420,
+      "sha256": "5fd62326c106a0acbeea2c648fead31548ece3c64eed7b35d9ecc9ce50653ee9"
+    },
+    "studio/spec_payload.py": {
+      "mode": 420,
+      "sha256": "da5fea49360d1def5ee4299a1636e72d7ddf504d5762e34ee4b20439e5ae413e"
+    },
+    "studio/static/app.js": {
+      "mode": 420,
+      "sha256": "e87c532dc86e409df25bfe5f3c1b46422a172506e11819f757856aa0bc51f942"
+    },
+    "studio/static/console.css": {
+      "mode": 420,
+      "sha256": "74a05b3349450538aca4ec5d5e4e2e4a0c1ff958a65a2c4e3e168b9d172ce862"
+    },
+    "studio/static/open-canvas.css": {
+      "mode": 420,
+      "sha256": "7395b303f212371ebd37e985322358682f544ffa586078040d9835ab9d26e9c4"
+    },
+    "studio/static/reflktive-icon.png": {
+      "mode": 420,
+      "sha256": "27f9ce07b01c26b3a01150362eff4c857733984f744476c6925cf880e5b6ce1d"
+    },
+    "studio/static/weather-templates/a-background.png": {
+      "mode": 420,
+      "sha256": "8b9553c924d6f3747786d7d9800554541fda3051161c923139f150fa661146b2"
+    },
+    "studio/static/weather-templates/austin/capitol-cloudy.png": {
+      "mode": 420,
+      "sha256": "d23adffed6999b76d0b1c1219f37189608f2baed13b378c9b160e378c5f9bb5e"
+    },
+    "studio/static/weather-templates/austin/capitol-partly-cloudy.png": {
+      "mode": 420,
+      "sha256": "d9bb201541025805f86be147c0e5370f476d6266a3bd6782eff301d917b26e69"
+    },
+    "studio/static/weather-templates/austin/capitol-rain.png": {
+      "mode": 420,
+      "sha256": "f24375b4c0a768c0e1696859d7285009f2bf248e21b5dfa35ac49bd847337e59"
+    },
+    "studio/static/weather-templates/austin/capitol-sunny.png": {
+      "mode": 420,
+      "sha256": "a521cae7d01b2c3ed342ff8b3f6fad2dd587616e5dbbfedb8dff04590a2c849e"
+    },
+    "studio/static/weather-templates/austin/capitol-thunderstorm.png": {
+      "mode": 420,
+      "sha256": "d881075c29d61a3d008c42d438d91a583a00ecaf2c426b496ef6f45b03a4e520"
+    },
+    "studio/static/weather-templates/austin/capitol-windy.png": {
+      "mode": 420,
+      "sha256": "2e66ff27d5606a2481db6129909b3f949300e82f31ed0af375eff1428f550a0d"
+    },
+    "studio/static/weather-templates/austin/index.md": {
+      "mode": 420,
+      "sha256": "0ee6d92e42405580e5616ba75b52f0d5f00ca16a80a85e0528ab405990cb977e"
+    },
+    "studio/static/weather-templates/austin/skyline-cloudy.png": {
+      "mode": 420,
+      "sha256": "748fd3e6fafbb56ef832a4a248d6f33cae3e9557b138a0de8dc16d881e84fc5c"
+    },
+    "studio/static/weather-templates/austin/skyline-partly-cloudy.png": {
+      "mode": 420,
+      "sha256": "f12334eb33db4a1e9c0fad41ad97fa4ea5f74edafffc010cf34aa144848523fb"
+    },
+    "studio/static/weather-templates/austin/skyline-rain.png": {
+      "mode": 420,
+      "sha256": "a29c007807ce7fe460538b3802929028efc3cb217db149011c17d111c82dfd78"
+    },
+    "studio/static/weather-templates/austin/skyline-sunny.png": {
+      "mode": 420,
+      "sha256": "098deb5a4e7b0227f6150d1f0a3d8a4aa5ff06d06fa3573ccc40f1c7e82d9100"
+    },
+    "studio/static/weather-templates/austin/skyline-thunderstorm.png": {
+      "mode": 420,
+      "sha256": "8285846b0576659e3f3809e89e352a6e036266ebe6ce8d5421f63b88b8201fae"
+    },
+    "studio/static/weather-templates/austin/skyline-windy.png": {
+      "mode": 420,
+      "sha256": "f996340005cbf634c90c5b30e37bf5b9ab220894417d179673918a69aa9149ce"
+    },
+    "studio/static/weather-templates/b-background.png": {
+      "mode": 420,
+      "sha256": "9d0376d5c0f734ad158bbf12d4289bb12615737329900444555e72a1d5c1f6a7"
+    },
+    "studio/static/weather-templates/c-background.png": {
+      "mode": 420,
+      "sha256": "790111870c65697c4650779f4d774c904a43d0db222eda3d08ab3668756e3620"
+    },
+    "studio/static/weather-templates/d-background.png": {
+      "mode": 420,
+      "sha256": "c14253745aa266e043f9a12bbc7db2e36c39234fac9234217a4294f8ebce60cc"
+    },
+    "studio/static/weather-templates/e-background.png": {
+      "mode": 420,
+      "sha256": "da737171335f6fbaeaa9f5defdcabf42d698558f9fafc5f96df668cd0cc77088"
+    },
+    "studio/static/weather-templates/index.md": {
+      "mode": 420,
+      "sha256": "d6a6c5676e68bfe7a327ace07b365a74a98eb8ea6075a9d4e4a6c3466f55f4de"
+    },
+    "studio/static/widgets.css": {
+      "mode": 420,
+      "sha256": "4c884cb169840794baa030332118a98da83de82f7899e547178fec8691d5bd77"
+    },
+    "studio/static/workbench.css": {
+      "mode": 420,
+      "sha256": "b96ea0841db066e730f7edf5b6ed774baac78ef21eca0b820b85932a02713027"
+    },
+    "studio/store.py": {
+      "mode": 420,
+      "sha256": "760e10de780833a59ba9eb74feec4a57eda6420c5c2f58f2a40d853a0ff83f1c"
+    },
+    "studio/templates.py": {
+      "mode": 420,
+      "sha256": "65e645077b87198ebf91be7e50e2426a8ebba3960bb4296c9f4c2243dae31a34"
+    },
+    "studio/tests/__init__.py": {
+      "mode": 420,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "studio/tests/conftest.py": {
+      "mode": 420,
+      "sha256": "1c2066b5881d2f3ee19ae71f08a4f49115dba7cf1ac02bb8f41a0594de84634f"
+    },
+    "studio/tests/fixtures/events/sessions-lifecycle.jsonl": {
+      "mode": 420,
+      "sha256": "dec1d2ed1a2eb76b16cc82044f164f02651c63687884f84853d6d849efd2ebf7"
+    },
+    "studio/tests/fixtures/events/usage-unavailable-recover.jsonl": {
+      "mode": 420,
+      "sha256": "65776c1b3c9b0087527bf2efa1e1631586f396cafc664d8d22e7d3c06aa8a35d"
+    },
+    "studio/tests/fixtures/events/weather-active-stale-error.jsonl": {
+      "mode": 420,
+      "sha256": "c3d479ccd46d4dedb8a936b266c0fa83d0fb64ea5d1b207ed00eb0a5374c2ee5"
+    },
+    "studio/tests/fixtures/rules/rules.json": {
+      "mode": 420,
+      "sha256": "0d26bb2050fb84daaaa957767ef7fb42b968f5bf32dba355c49284efc3f8a918"
+    },
+    "studio/tests/source_preferences.py": {
+      "mode": 420,
+      "sha256": "ee346926ec33ff33a9495f32c9c4fe8f00f680459d6b52acab3db9432f3e5cde"
+    },
+    "studio/tests/test_alert_toggles.py": {
+      "mode": 420,
+      "sha256": "e2f30c43fbd5d416f92f222cb33cd14b5f996618b3eb48a348a6fc27898f33bc"
+    },
+    "studio/tests/test_benchmark.py": {
+      "mode": 420,
+      "sha256": "f8a25efee9476068dd2b9689b2486eff4a140bf7be15976894439d768fb0f093"
+    },
+    "studio/tests/test_benchmark_panel_rate.py": {
+      "mode": 420,
+      "sha256": "6d4362038eb06042e2e3e2c0ce7eb354a6de73fda5de85cdcb9900d617d1b570"
+    },
+    "studio/tests/test_browser_origins.py": {
+      "mode": 420,
+      "sha256": "4fe4015cc1721fe359b299f19c4f8a930b8b5e235a41a4193d5656f5e2545928"
+    },
+    "studio/tests/test_claude_code_hook.py": {
+      "mode": 420,
+      "sha256": "cf66299b26c89fef39ee228e79dc4b6e8d6705ebacd06411bf33ebeee0e0b38e"
+    },
+    "studio/tests/test_display.py": {
+      "mode": 420,
+      "sha256": "fffc3b568d6c41c77b312a09d15d0b116e2bf329b4ba967f93278abd09491d09"
+    },
+    "studio/tests/test_events.py": {
+      "mode": 420,
+      "sha256": "304a783c933b7a87965b0b51798282edc3e5f484416ef475be41bbc1239a00f3"
+    },
+    "studio/tests/test_fill_the_space.py": {
+      "mode": 420,
+      "sha256": "6dabed77ab29d15c967f35f8313a1af71c9b27977701536a000c7e0124584cea"
+    },
+    "studio/tests/test_frame_sender.py": {
+      "mode": 420,
+      "sha256": "eaa10e497a207d86cf2c7c49ab3a12ef6627735db74dd233da196bd899798d5b"
+    },
+    "studio/tests/test_gate2_tuning.py": {
+      "mode": 420,
+      "sha256": "d4312c9a29a120461e8691af148314fecb5a8272945fdd42ab30349d9ab91af7"
+    },
+    "studio/tests/test_live_frame.py": {
+      "mode": 420,
+      "sha256": "b6ca262231e8b1550721406c7587d2441d092c808ca1fae6772f91e5bdff1d0a"
+    },
+    "studio/tests/test_local_access.py": {
+      "mode": 420,
+      "sha256": "c4e5363b92a1fb791fa6a5f17559b53a50dba8a821e95992028b7f51c07f87a6"
+    },
+    "studio/tests/test_main.py": {
+      "mode": 420,
+      "sha256": "662e83be4899a05bd38dd8a24b7fde1d034bac2b52991ea3cadc176889b3bb5f"
+    },
+    "studio/tests/test_media.py": {
+      "mode": 420,
+      "sha256": "b91a8e1356cc2fffb69ae78d7223995da50c70712c716519c25e9227eee221b8"
+    },
+    "studio/tests/test_native_panel_sender.py": {
+      "mode": 420,
+      "sha256": "4b2a4c1973e28f10740721e2d11c771eb01cde058836438fdd658c8b07c66e30"
+    },
+    "studio/tests/test_news_long_titles.py": {
+      "mode": 420,
+      "sha256": "a4cdb7943e49bc4389fc448cfc8853cbdcaa5a853b4e41505597315d81c3feec"
+    },
+    "studio/tests/test_news_source.py": {
+      "mode": 420,
+      "sha256": "a82419f9af73d2ceec38a6c765110af3a268f4a78e264640c6403cf8105c6592"
+    },
+    "studio/tests/test_news_widget.py": {
+      "mode": 420,
+      "sha256": "64b2e36672003b585961a950d7f2e374aed1ea99462f2f9f01b834d3c8585949"
+    },
+    "studio/tests/test_normal_editor.py": {
+      "mode": 420,
+      "sha256": "aff89f32024f0c77f96c74c55a719ff0ac850adb96c87ca07f11f850e9402806"
+    },
+    "studio/tests/test_ops.py": {
+      "mode": 420,
+      "sha256": "24e195bfac36e5cc3694bcb8f2d46ac29b70a5a390f4a2c6893812c408186311"
+    },
+    "studio/tests/test_panel_driver.py": {
+      "mode": 420,
+      "sha256": "5f032874b8d04ea7133a63e5a119456b82dcd5707a07adf6d1d32b8d821bb85a"
+    },
+    "studio/tests/test_preview_renderer.py": {
+      "mode": 420,
+      "sha256": "3b88942078d24b14738b07cb17e3cfb08d7d02c452ff96823a97f14b88b26699"
+    },
+    "studio/tests/test_public_settings.py": {
+      "mode": 420,
+      "sha256": "bb831eab961ab441578b71e5e62f1d4b058d62039fe0a5bb0be6e0a05ff87e67"
+    },
+    "studio/tests/test_push_data.py": {
+      "mode": 420,
+      "sha256": "7f0af8de68c0b9d15c8ab0de4e8c92e4bd3d0b533217873f3627ea47c355d9d9"
+    },
+    "studio/tests/test_recorder.py": {
+      "mode": 420,
+      "sha256": "ad2acfe0f3adb769ab66e684cf8a86363ced2720227774fb1873a51fc35ca3dc"
+    },
+    "studio/tests/test_region_fallback.py": {
+      "mode": 420,
+      "sha256": "df91a0eed130ba24e3782676932b8f95295fe7232ce09ccc882e89ce47a3deec"
+    },
+    "studio/tests/test_render.py": {
+      "mode": 420,
+      "sha256": "d8428bcffaab443c75f378df2327b5eefe426cbfe75077ae61dfdb6ee1e0f3a0"
+    },
+    "studio/tests/test_render_boundary.py": {
+      "mode": 420,
+      "sha256": "aea168689295931803774eb478987dcb6b3c713562a03cfdec59cc704fee8654"
+    },
+    "studio/tests/test_render_failure.py": {
+      "mode": 420,
+      "sha256": "0a054f2cc96f75184123ad914d3f6270ca480d01d79cc3e3e1c51dccad259e7e"
+    },
+    "studio/tests/test_replay.py": {
+      "mode": 420,
+      "sha256": "97d50b3b31c0a7136d1cb98658364a84d0fea770ba19946ff214d2d72c9f5976"
+    },
+    "studio/tests/test_scene.py": {
+      "mode": 420,
+      "sha256": "39d10aea0557eaa01976424238f4150e6c9140434565ea339f0f550eb4ad48f1"
+    },
+    "studio/tests/test_scene_slots.py": {
+      "mode": 420,
+      "sha256": "877b62f4b83c21b8bf6743c39de50c858b9621736e453c244ff92e70c0aa8cf4"
+    },
+    "studio/tests/test_scene_tick.py": {
+      "mode": 420,
+      "sha256": "7cd19398559e4de713aac7fa9c8fbc03ce849b7cc07cf50c5389ba32277ba11c"
+    },
+    "studio/tests/test_server.py": {
+      "mode": 420,
+      "sha256": "23ff7d4011546b7aa650fcab5d0d79b6b0b4cccf39f129846c7ccdfb77c21b77"
+    },
+    "studio/tests/test_server_events.py": {
+      "mode": 420,
+      "sha256": "9a33a7bdc978728483f839839b56d8a549505961e3284c9ef3ad52efd48e0d64"
+    },
+    "studio/tests/test_server_open_canvas.py": {
+      "mode": 420,
+      "sha256": "0ae1962cd70cc3243ae89c50733da02e087091c57f87d31d2f78901dfeff1099"
+    },
+    "studio/tests/test_server_video.py": {
+      "mode": 420,
+      "sha256": "cc802138f31738ce6b7f5d4a0feaafd3c93fdf19d616cc7ac2994dd1a5c5b8f6"
+    },
+    "studio/tests/test_service_alert.py": {
+      "mode": 420,
+      "sha256": "9ec08937f193b08ed89f3e83b069ff12d67e32834fb09a9202e1b06b03efaf6d"
+    },
+    "studio/tests/test_service_status_source.py": {
+      "mode": 420,
+      "sha256": "3d8c92c84f0757d108e7db5668420ef1c1b4e6a55d82ffe4dc4e186b4b9ddaa5"
+    },
+    "studio/tests/test_session_titles.py": {
+      "mode": 420,
+      "sha256": "d5bf9ab24178eefddf03b204f9d6b808da1b36e4bc3c78414252dad9eeffdc4d"
+    },
+    "studio/tests/test_sessions_half.py": {
+      "mode": 420,
+      "sha256": "22fcf9befd992821faf05c8cc43e7a53a131eda2217dfb82203a091cea0f0e1f"
+    },
+    "studio/tests/test_sessions_source.py": {
+      "mode": 420,
+      "sha256": "6bea639783355c2133d29e1e7e8f5ff3701cffbd0209f0d3a55e13b0435cdd56"
+    },
+    "studio/tests/test_source_fixtures.py": {
+      "mode": 420,
+      "sha256": "c64b839e65a9f1b8006a2ddcfe48bd71f5b572c43a484b5166f5dc7f8498f817"
+    },
+    "studio/tests/test_source_isolation.py": {
+      "mode": 420,
+      "sha256": "bb5c753ecc3b747dbc7f3e2b1f2e33fcac6bdd061abd2ff78b5aef2b08ef6c1e"
+    },
+    "studio/tests/test_source_runner.py": {
+      "mode": 420,
+      "sha256": "913a7da90b27245f3e4063a8c3375f59d98aa5aefb7c91e39ef1abb6946f0e6a"
+    },
+    "studio/tests/test_sources.py": {
+      "mode": 420,
+      "sha256": "041801e0ab1a96213a423153da69f0f6eed07f9785a6a5a331cfb9e35e9ec4e5"
+    },
+    "studio/tests/test_spec_payload.py": {
+      "mode": 420,
+      "sha256": "493bd5e7e8a67238717c42f723ebe00199bae60722bc8362a8aa29cce10be428"
+    },
+    "studio/tests/test_sports_scores.py": {
+      "mode": 420,
+      "sha256": "2bd5addf34fb78b3d17ffe03d8897b5d394c24f7f4f83e964ca8f275ad37ce49"
+    },
+    "studio/tests/test_sports_scores_source.py": {
+      "mode": 420,
+      "sha256": "41112c7d7456a1c2f24605d9a5b822bdcc384190ff8292fc7484475f1e42b38d"
+    },
+    "studio/tests/test_store.py": {
+      "mode": 420,
+      "sha256": "75f4b5b35b218e6c12ff13ab2b280cb8a6bb7fe12980f03de1f07bbb30ad633f"
+    },
+    "studio/tests/test_studioctl.py": {
+      "mode": 420,
+      "sha256": "4062710488ed2da33777419ab24cceb4288a020616bd40bdd7d8047687991611"
+    },
+    "studio/tests/test_system_health.py": {
+      "mode": 420,
+      "sha256": "b618a6518c93e5f5a57369c188ea072442caf5a7b6c509eb8270320506d671e9"
+    },
+    "studio/tests/test_system_source.py": {
+      "mode": 420,
+      "sha256": "ba5f155fbd64b6bd2f75020f87944cb3306bac016f48d78fa946294983ded41c"
+    },
+    "studio/tests/test_templates.py": {
+      "mode": 420,
+      "sha256": "893b5f829ae7e20b1821a39c5b27d647946ce544e3ca5b509f548c7d1fec44f4"
+    },
+    "studio/tests/test_timer_widget.py": {
+      "mode": 420,
+      "sha256": "9030aeb2c728d16f08f8340825f443ae1644dbce8efcc6b929407898f70ad7f5"
+    },
+    "studio/tests/test_timers.py": {
+      "mode": 420,
+      "sha256": "2d8225b707eef46793f6f8e245f71a18978f85210fe55016763a92dfad0cf4a3"
+    },
+    "studio/tests/test_usage_source.py": {
+      "mode": 420,
+      "sha256": "341ccba075411d4f16640b79d37380ca7d8f77f291168ddc8d67d1e77b043419"
+    },
+    "studio/tests/test_video.py": {
+      "mode": 420,
+      "sha256": "89c60f5c1d11fccf3ffa9b1ed716411c4eb61266df05ae2231c30d17c172aacb"
+    },
+    "studio/tests/test_weather_austin.py": {
+      "mode": 420,
+      "sha256": "18936cc49464733eda7c530004fb87913b271b39f457e735c9d661c5af8b04cd"
+    },
+    "studio/tests/test_weather_feedback.py": {
+      "mode": 420,
+      "sha256": "eb9831c25ae55569e3490c5b9ed42a41087595e1cb58c473342922faa895cd46"
+    },
+    "studio/tests/test_weather_icons.py": {
+      "mode": 420,
+      "sha256": "05ff8e605afc389404e4807135b0a1e0a70c817b9d73f2c5db88c836865ef39c"
+    },
+    "studio/tests/test_weather_sky.py": {
+      "mode": 420,
+      "sha256": "d9a027d0e684c13b238845092f7b0c7d5315c850835abdccecb135d5af6f0a56"
+    },
+    "studio/tests/test_weather_source.py": {
+      "mode": 420,
+      "sha256": "2c748ab09532dc2a2a248f94addbdef683abc8d5bde6b24f738310b6fc403129"
+    },
+    "studio/tests/test_weather_symbols.py": {
+      "mode": 420,
+      "sha256": "87027e5b8db01dde069fc79d63820900533d15361af5a66828bb8b33aedf5609"
+    },
+    "studio/tests/test_weather_templates.py": {
+      "mode": 420,
+      "sha256": "41634e767dd488698b4ebc3f08d6970113589f78659455195c58a9c3904f3cd4"
+    },
+    "studio/tests/test_widget_specs.py": {
+      "mode": 420,
+      "sha256": "cc0c55f990f2ed106fcec3f67ff667775a14ec6dc10b42fdc594afa94a3603c6"
+    },
+    "studio/tests/test_widget_states.py": {
+      "mode": 420,
+      "sha256": "5838b1b0500e716fd3dce833129de64fd3b2d17cc15d3a295bed71cd1165dd4c"
+    },
+    "studio/tests/test_widget_templates.py": {
+      "mode": 420,
+      "sha256": "db113d95dbbc5ad64505c09db6f4d4ae9f52013044bb4acc6770b2b08c1fb87a"
+    },
+    "studio/tests/test_widgets.py": {
+      "mode": 420,
+      "sha256": "ec1f8dc751e5b4677b5b6d2b81bddef12750982b0faf5fab35e7dbcc2905b26e"
+    },
+    "studio/timers.py": {
+      "mode": 420,
+      "sha256": "12161da2051890febc9a4029cd2d66102a4c07a753d7a0900525616ed74b5343"
+    },
+    "studio/video.py": {
+      "mode": 420,
+      "sha256": "c78ab536e24de6d732107c615316466e0a13396a3f828c2f623d7569511f1a34"
+    },
+    "studio/weather_icons.py": {
+      "mode": 420,
+      "sha256": "88f9abc5e195de441120f738eedb541b69fe3f6ab3206497a249f2a9ad3745d8"
+    },
+    "studio/weather_symbols.py": {
+      "mode": 420,
+      "sha256": "c1949420183fd31c79fd5c84d81224e82b99a4ef6f62a6f4ebae36df5d58dbc4"
+    },
+    "studio/widget_specs.py": {
+      "mode": 420,
+      "sha256": "c769ed40376290c771f980fce16ebd814d8ce64af06f1bae7107835dd20f4d1b"
+    },
+    "studio/widget_templates.py": {
+      "mode": 420,
+      "sha256": "3a5115e85426c729a3643369261c8f95bc91a05e002333275995cd8aa1700615"
+    },
+    "studio/widget_templates/big_number/manifest.json": {
+      "mode": 420,
+      "sha256": "f7cb276e5a68be643bb0bbde7e08ede8f17eaf1af405c64798fc88db48526747"
+    },
+    "studio/widget_templates/big_number/template.html": {
+      "mode": 420,
+      "sha256": "77e94ea466932b2df04f79378001ea345f9f2233568d0a3a4a897d94fccaa577"
+    },
+    "studio/widgets/__init__.py": {
+      "mode": 420,
+      "sha256": "e3f7a1f3bc8c1936b718ad5dbe582f78e563b13b6880a2243862759947bfa145"
+    },
+    "studio/widgets/ai_usage.py": {
+      "mode": 420,
+      "sha256": "4bc6a173b4d506721e8f8ae539115f3df53efe5c430dd095ae06cbc394a0f0eb"
+    },
+    "studio/widgets/clock.py": {
+      "mode": 420,
+      "sha256": "48b342aedb3b6e2ee4249888b09d33ea86a592b293817a2febe60c3bf04faafe"
+    },
+    "studio/widgets/media.py": {
+      "mode": 420,
+      "sha256": "480fb239e3308e6f50135a21cbe01e0a2b2cabafd7c143d4f2b39c6af1e8d0b0"
+    },
+    "studio/widgets/news.py": {
+      "mode": 420,
+      "sha256": "0c1dc1e43423de15e5d19927c861060e46fd0fa8d0c0cbdf5033fd1fb028d318"
+    },
+    "studio/widgets/photo.py": {
+      "mode": 420,
+      "sha256": "dd57e82fa8e9663f92ce589f65b22b5ba517c30e9eb3bf3b40cc0760b6ce2ef4"
+    },
+    "studio/widgets/push_data.py": {
+      "mode": 420,
+      "sha256": "e36fb99f7cf8d2d12df2da36167c73248dea86d46badb0a180b336e12da70769"
+    },
+    "studio/widgets/sessions.py": {
+      "mode": 420,
+      "sha256": "fc69fb2198c7bb0a1dcf519ddb9827049c0cab4be1a2dca44f002ea8b7eaa8ec"
+    },
+    "studio/widgets/sports_scores.py": {
+      "mode": 420,
+      "sha256": "b2cb21405091987e1d4c5b0185d7130b39cc4d6e14989c3e60a2f970f2846a41"
+    },
+    "studio/widgets/state.py": {
+      "mode": 420,
+      "sha256": "b85e0d3dec17c3626f7039e8f440c7ffcc0cacacf27068e00c9da296302288a9"
+    },
+    "studio/widgets/system_health.py": {
+      "mode": 420,
+      "sha256": "ff0514f269e4d4f691140b0dee036004595a07c168adecce5efac851225a5bab"
+    },
+    "studio/widgets/template.py": {
+      "mode": 420,
+      "sha256": "b5617e089c898ed7375b8ee3750b8198ce00d9a845e08b9eb96c4a47b9218df0"
+    },
+    "studio/widgets/timer.py": {
+      "mode": 420,
+      "sha256": "47af72b68f792be25f3f22fde2924cd1fc34b7cd97107a6732d9f97fa523791e"
+    },
+    "studio/widgets/weather.py": {
+      "mode": 420,
+      "sha256": "a7f1cd81bb94c526f236a8134e41ba23f5a00e03bb387a80be95eb5033b4e77f"
+    },
+    "studio/widgets/weather_templates.py": {
+      "mode": 420,
+      "sha256": "407bb66289748240de263f92ac6f716856abc018fc50a2149309b1ff01d1de61"
+    }
+  },
+  "schema": 1
+}

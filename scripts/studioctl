@@ -1,0 +1,229 @@
+#!/bin/zsh
+# Canonical local control plane for the Reflktive runtime.
+set -euo pipefail
+
+root="${THERMALRIGHT_STUDIO_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+python="${THERMALRIGHT_STUDIO_PYTHON:-$root/.venv/studio/bin/python}"
+port="${THERMALRIGHT_STUDIO_PORT:-8910}"
+panel_driver="${THERMALRIGHT_PANEL_DRIVER:-native}"
+url="http://127.0.0.1:${port}/"
+log_path="${THERMALRIGHT_STUDIO_LOG:-/private/tmp/thermalright-studio.log}"
+preflight="$root/scripts/preflight-studio.sh"
+launch_label="${THERMALRIGHT_STUDIO_LAUNCH_LABEL:-com.scmalone.thermalright-display.studio}"
+
+die() { print -u2 -- "studioctl: $*"; exit 1; }
+
+listener_pid() {
+  local matches
+  matches="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | sort -u || true)"
+  local -a pids
+  pids=(${=matches})
+  (( ${#pids} <= 1 )) || die "more than one process is listening on port ${port}: ${pids[*]}"
+  (( ${#pids} == 1 )) && print -- "$pids[1]"
+  return 0
+}
+
+verify_canonical_pid() {
+  local pid="$1"
+  local cwd command
+  cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"
+  [[ "$cwd" == "$root" ]] || {
+    print -u2 -- "studioctl: refusing to control pid $pid; cwd is ${cwd:-unknown}, expected $root"
+    return 1
+  }
+  # Fall back to procargs.py where the environment restricts ps.
+  command="$(ps -p "$pid" -o command= 2>/dev/null || "$python" -I "$root/scripts/procargs.py" "$pid" 2>/dev/null || true)"
+  [[ "$command" == *"-m studio.main"* && "$command" == *"--port $port"* ]] || {
+    print -u2 -- "studioctl: refusing to control pid $pid; it is not the canonical Studio command"
+    return 1
+  }
+}
+
+require_native_driver() {
+  [[ "$panel_driver" == native ]] || die "TRCC/alternate panel runtime is retired; unset THERMALRIGHT_PANEL_DRIVER or use native"
+}
+
+require_runtime() {
+  [[ -x "$python" ]] || die "missing pinned runtime: $python"
+}
+
+run_preflight() {
+  [[ -x "$preflight" ]] || die "missing preflight: $preflight"
+  "$preflight"
+}
+
+http_healthy() {
+  curl --connect-timeout 1 --max-time 2 -fsS "$url" >/dev/null 2>&1
+}
+
+job_loaded() {
+  launchctl print "gui/$(id -u)/$launch_label" >/dev/null 2>&1
+}
+
+remove_job() {
+  if job_loaded; then
+    launchctl remove "$launch_label"
+  fi
+}
+
+status() {
+  local pid
+  pid="$(listener_pid)"
+  if [[ -z "$pid" ]]; then
+    print "Studio: stopped"
+    return
+  fi
+  verify_canonical_pid "$pid"
+  print "Studio: running (pid $pid, $url)"
+  if http_healthy; then
+    print "HTTP: healthy"
+  else
+    print "HTTP: not responding"
+    return 1
+  fi
+}
+
+stop_runtime() {
+  require_native_driver
+  local pid
+  pid="$(listener_pid)"
+  if [[ -z "$pid" ]] && ! job_loaded; then
+    print "Studio: already stopped"
+    return
+  fi
+  if [[ -n "$pid" ]]; then
+    verify_canonical_pid "$pid"
+    print "Stopping Studio pid $pid"
+  else
+    print "Stopping Studio launchd job $launch_label"
+  fi
+  if job_loaded; then
+    remove_job
+  else
+    kill "$pid"
+  fi
+  for _ in {1..80}; do
+    [[ -z "$(listener_pid)" ]] && ! job_loaded && { print "Studio: stopped"; return; }
+    sleep 0.1
+  done
+  die "Studio job $launch_label did not stop"
+}
+
+start_runtime() {
+  require_native_driver
+  require_runtime
+  [[ -z "$(listener_pid)" ]] || die "port $port is already in use"
+  job_loaded && die "launchd job $launch_label is already loaded"
+
+  fail_started_job() {
+    local message="$1"
+    remove_job || true
+    die "$message"
+  }
+
+  : > "$log_path"
+  launchctl submit -l "$launch_label" -o "$log_path" -e "$log_path" -- \
+    /bin/zsh -c 'cd "$1" || exit 1; shift; exec "$@"' \
+    studioctl-runtime "$root" /usr/bin/env "THERMALRIGHT_PANEL_DRIVER=$panel_driver" \
+    "THERMALRIGHT_DISPLAY_DATA_DIR=${THERMALRIGHT_DISPLAY_DATA_DIR:-$HOME/Library/Application Support/Thermalright Display}" \
+    "THERMALRIGHT_DISABLE_BUILTIN_SOURCES=${THERMALRIGHT_DISABLE_BUILTIN_SOURCES:-0}" \
+    "$python" -u -m studio.main --port "$port"
+  print "Submitted canonical Studio job $launch_label (panel driver: $panel_driver); log: $log_path"
+  # Initial HID handshake can take 15s before HTTP starts.
+  for _ in {1..200}; do
+    if ! job_loaded; then
+      die "Studio launchd job exited during startup; inspect $log_path"
+    fi
+    if http_healthy; then
+      local pid
+      pid="$(listener_pid)"
+      [[ -n "$pid" ]] || fail_started_job "HTTP was healthy but port $port had no listener"
+      verify_canonical_pid "$pid" || \
+        fail_started_job "started pid $pid failed canonical-process verification"
+      print "Studio: running (pid $pid, $url)"
+      print "HTTP: healthy"
+      return
+    fi
+    sleep 0.1
+  done
+  fail_started_job "Studio did not become healthy; inspect $log_path"
+}
+
+restart() {
+  require_native_driver
+  require_runtime
+  [[ "${THERMALRIGHT_STUDIO_MAINTAINER_PREFLIGHT:-0}" == 1 ]] && run_preflight
+  stop_runtime
+  start_runtime
+}
+
+# Template widgets (U18): which folders are repo built-ins and which are
+# local-only in the data folder, and whether each loads. Read-only; the
+# running Studio is not touched.
+templates() {
+  require_runtime
+  (cd "$root" && "$python" -m studio.widget_templates)
+}
+
+test_video() {
+  (( $# == 1 )) || die "usage: studioctl test-video <local-video-path>"
+  require_runtime
+  "$python" -c 'from studio.video import VideoFrameStream; import sys; stream=VideoFrameStream(sys.argv[1], 1280, 480); frame=stream.next_frame(); stream.close(); print(f"ffmpeg frame: {len(frame)} bytes, JPEG {frame[:2].hex()}..{frame[-2:].hex()}")' "$1"
+}
+
+benchmark_video() {
+  require_native_driver
+  [[ "${1:-}" == "--panel" ]] || die "benchmark-video sends frames to the physical panel; rerun with --panel <local-video-path>"
+  (( $# == 2 )) || die "usage: studioctl benchmark-video --panel <local-video-path>"
+  require_runtime
+
+  local temp_dir frame pid restore_needed=0
+  temp_dir="$(mktemp -d)"
+  frame="$temp_dir/video-frame.jpg"
+
+  finish_benchmark() {
+    local original_status="$1" restore_status=0
+    trap - EXIT INT TERM
+    rm -rf -- "$temp_dir"
+    if (( restore_needed )); then
+      print "Restoring canonical Studio"
+      if ! (start_runtime); then
+        restore_status=1
+        print -u2 -- "studioctl: benchmark finished but canonical Studio restoration failed"
+      fi
+    fi
+    (( original_status != 0 )) && exit "$original_status"
+    (( restore_status != 0 )) && exit "$restore_status"
+    return 0
+  }
+  trap 'finish_benchmark $?' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  "$python" -c 'from studio.video import VideoFrameStream; import sys; stream=VideoFrameStream(sys.argv[1], 1280, 480); open(sys.argv[2], "wb").write(stream.next_frame()); stream.close()' "$2" "$frame"
+  print "Benchmark payload: video-frame JPEG ($(wc -c < "$frame" | tr -d ' ') bytes)"
+
+  run_preflight
+  pid="$(listener_pid)"
+  if [[ -n "$pid" ]]; then
+    verify_canonical_pid "$pid"
+    stop_runtime
+    restore_needed=1
+  fi
+
+  cd "$root"
+  local benchmark_status=0
+  "$python" scripts/benchmark-panel-rate.py "$frame" --payload-class video-frame-jpeg --frames 20 --rates 5 15 30 || benchmark_status=$?
+  trap - EXIT INT TERM
+  finish_benchmark "$benchmark_status"
+}
+
+case "${1:-}" in
+  status) shift; (( $# == 0 )) || die "usage: studioctl status"; status ;;
+  stop) shift; (( $# == 0 )) || die "usage: studioctl stop"; stop_runtime ;;
+  restart) shift; (( $# == 0 )) || die "usage: studioctl restart"; restart ;;
+  templates) shift; (( $# == 0 )) || die "usage: studioctl templates"; templates ;;
+  test-video) shift; test_video "$@" ;;
+  benchmark-video) shift; benchmark_video "$@" ;;
+  *) die "usage: studioctl {status|stop|restart|templates|test-video|benchmark-video}" ;;
+esac

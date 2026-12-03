@@ -1,0 +1,718 @@
+/* Shared widget visual identity (used by every studio variant).
+   Ported from prototypes/studio-visual-language-prototype.html's shared
+   block (the ".widget"/".w-inner"/".clock-*"/".photo-*" rules, not
+   prefixed .A/.B); the agent card rules were removed with the U6
+   retirement and the clock block was restyled in U6. */
+
+/* Bare-canvas layout (used by compose_canvas_html for panel output, which
+   links only this stylesheet — no .A/.B studio-shell chrome). The .A/.B
+   variants in console.css/workbench.css restate .canvas/.region/.divider
+   for the browser-editor page; those are cosmetic overrides layered on
+   top of this base, not a replacement for it. */
+html,body{margin:0}
+.canvas{display:flex;overflow:hidden;background:#000}
+.canvas.horizontal{flex-direction:column}
+.region{position:relative}
+.divider{background:#333;flex:0 0 2px}
+.empty-canvas-label,.empty-slot-label{display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:#8b96a5;font:600 20px -apple-system,sans-serif;letter-spacing:.04em}
+.empty-slot{background:#0b0f15;border:1px dashed #303846;box-sizing:border-box}
+
+/* U29: every widget box is a size container, so text inside can size
+   against the region it was actually given (cqh/cqw), not the canvas. */
+.widget{width:100%;height:100%;container-type:size;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;color:#f2f5fa}
+.widget[data-align-h="start"]{justify-content:flex-start}
+.widget[data-align-h="end"]{justify-content:flex-end}
+.widget[data-align-v="start"]{align-items:flex-start}
+.widget[data-align-v="end"]{align-items:flex-end}
+.w-inner{max-width:100%;max-height:100%}
+.w-inner.mode-cover{width:100%;height:100%;object-fit:cover}
+.w-inner.mode-stretch{width:100%;height:100%}
+.w-inner.mode-contain{max-width:100%;max-height:100%}
+.w-inner.mode-actual{width:auto;height:auto;flex:none}
+img.w-inner{display:block;object-position:var(--align-x,50%) var(--align-y,50%)}
+img.w-inner.mode-contain{width:100%;height:100%;object-fit:contain}
+img.w-inner.mode-cover{width:100%;height:100%;object-fit:cover}
+img.w-inner.mode-stretch{width:100%;height:100%;object-fit:fill}
+img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
+
+/* Clock (U6 restyle, D1 principles): fills its region as a centered flex
+   column; the label and date are small dim uppercase kickers under/over one
+   dominant time. --clock-font-size is the single variable U14 tunes. U29:
+   the variable is cqh/cqw of the clock's own box, so a narrow region
+   shrinks the time instead of overflowing it, and the date wraps. */
+:root{--clock-font-size:min(62cqh,24cqw)}
+.clock{position:absolute;inset:0;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-variant-numeric:tabular-nums}
+.clock-time{font-size:calc(var(--clock-font-size) * var(--clock-scale, 1));font-weight:800;letter-spacing:-.03em;line-height:1;white-space:nowrap}
+.clock-seconds{font-size:.38em;font-weight:700;opacity:.8}
+.clock-ampm{font-size:.25em;font-weight:700;opacity:.8;margin-left:.4em}
+.clock-label{font-size:20px;opacity:.55;text-transform:uppercase;letter-spacing:.14em;font-weight:600;margin-bottom:16px}
+/* U34: the hero time fills about 62% of the region height (width-bound at
+   half width); the date sits beneath it in mixed case, about a fifth of the
+   time's size, long form at full width and short at half. */
+.clock-date{margin-top:.5cqh;max-width:100%;font-size:max(16px,calc(var(--clock-font-size) * var(--clock-scale, 1) / 5));opacity:.55;font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+.weather-card{padding:28px;text-align:center;font-family:-apple-system,sans-serif}
+.weather-place{font-size:18px;opacity:.6;text-transform:uppercase;letter-spacing:.12em}
+.weather-temp{font-size:72px;font-weight:800;line-height:1;margin:10px 0}
+.weather-summary{font-size:18px;opacity:.65}
+
+/* AI usage rings (U11): one SVG ring per provider window, brand color from
+   owner-tunable variables. The row fills the region and shrinks as the ring
+   count grows; paging is deferred to U14. */
+:root{--ring-codex:#10a37f;--ring-claude:#d97757}
+.w-inner.usage-fill{width:100%;height:100%}
+.usage-card{box-sizing:border-box;container-type:size;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 28px;font-family:-apple-system,sans-serif}
+.usage-kicker{font-size:max(18px,min(32px,6.5cqh));opacity:.75;text-transform:uppercase;letter-spacing:.12em;text-align:center}
+/* U14 fail-closed text: the error card says so in words readable across the
+   room; the U4 data-source-state dimming already applies to the whole card.
+   U29: it wraps to a two-line backstop instead of overflowing. */
+.usage-unavailable{max-width:100%;font-size:max(16px,min(44px,9.2cqh));font-weight:800;line-height:1.1;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.usage-rings{display:flex;align-items:center;justify-content:center;gap:24px;width:100%;flex:1 1 auto;min-height:0}
+/* U29: inside the 100-unit viewBox, 1px of font-size is 1% of the ring's
+   drawn size; the value and label below are em proportions of it. */
+.usage-ring{flex:1 1 0;min-width:0;height:100%;font-size:1px}
+.usage-ring-track{fill:none;stroke:#ffffff22;stroke-width:8}
+.usage-ring-arc{fill:none;stroke-width:8;stroke-linecap:round}
+.usage-ring-value{fill:#f2f5fa;font:800 34em -apple-system,sans-serif;text-anchor:middle;dominant-baseline:middle}
+.usage-ring-label{fill:#8b96a5;font:600 12em -apple-system,sans-serif;letter-spacing:.1em;text-transform:uppercase;text-anchor:middle}
+/* Sessions list (U12, redesigned U21): one row per agent session — short
+   harness name, session name, status; waiting rows sort first. Waiting rows highlight in place: accent left border plus a
+   tinted background. No elapsed time anywhere. */
+.w-inner.sessions-fill{width:100%;height:100%}
+.sessions-list{display:flex;flex-direction:column;justify-content:center;gap:8px;width:100%;height:100%;box-sizing:border-box;padding:8px 14px}
+/* U21 auto-fit: rows start at 96px and shrink evenly to fit (the push-data
+   pattern); each row is a size container, so its text scales with the row
+   height (cqh). Names wrap to two lines and are never ellipsized. */
+.session-row{flex:1 1 96px;max-height:56%;min-height:0;container-type:size;display:flex;align-items:center;gap:16px;padding:0 18px;box-sizing:border-box;border-radius:12px;border-left:5px solid transparent;overflow:hidden}
+.session-row[data-status="waiting on input"]{border-left-color:#ffb454;background:#ffb45426}
+.session-row[data-status="ended"]{opacity:.5}
+.session-harness{font-size:max(17px,min(26px,12cqh));text-transform:uppercase;letter-spacing:.1em;opacity:.6;font-weight:700;white-space:nowrap}
+.session-name{flex:1;min-width:0;font-size:max(16px,min(72px,34cqh));font-weight:650;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.session-status{font-size:max(17px,min(26px,12cqh));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8b96a5;border:1px solid #ffffff22;border-radius:8px;padding:4px 10px}
+.session-row[data-status="waiting on input"] .session-status{color:#ffb454;border-color:#ffb45455}
+/* U33 half width (width_percent < 100, data-layout="half"): name first, filling
+   the row and wrapping to three lines, sized off the row (cqh) with a 16px
+   floor and never an ellipsis or line clamp; status and harness on one small
+   line underneath; at most five rows, then a "+N more" line. */
+.w-inner[data-layout="half"] .session-row{flex-direction:column;align-items:stretch;justify-content:center;gap:2px;padding:0 14px 0 13px}
+.w-inner[data-layout="half"] .session-name{flex:0 1 auto;display:block;font-size:max(16px,min(72px,24cqh));-webkit-line-clamp:none;text-overflow:clip}
+.w-inner[data-layout="half"] .session-sub{flex:none;font-size:max(16px,min(36px,10cqh));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8b96a5;overflow-wrap:anywhere}
+.w-inner[data-layout="half"] .session-row[data-status="waiting on input"] .session-sub{color:#ffb454}
+.w-inner[data-layout="half"] .session-more{flex:none;font-size:16px;font-weight:700;letter-spacing:.06em;color:#8b96a5;padding:0 18px}
+/* Push data (U17): titled key/value rows from one pushed dataset. Fills the
+   region; short keys on the left, large values on the right. Rows start at
+   84px and shrink evenly when more rows must fit; each row is a size
+   container, so its text scales with the row height (cqh) instead of being
+   cut off. Keys and values wrap and shrink to fit (U29); the title, error
+   and empty lines stay single-line with an ellipsis. */
+.w-inner.push-fill{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;box-sizing:border-box;padding:14px 20px;font-family:-apple-system,sans-serif}
+.push-title{flex:none;font-size:20px;letter-spacing:.06em;opacity:.6;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.push-rows{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px}
+.push-row{flex:0 1 84px;min-height:0;container-type:size;display:flex;align-items:center;gap:18px;padding:0 16px;box-sizing:border-box;border-radius:12px;background:#ffffff0d;overflow:hidden}
+.push-key{flex:0 1 auto;max-width:45%;font-size:max(16px,min(22px,50cqh));font-weight:600;opacity:.6;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.push-value{flex:1 1 0;min-width:0;text-align:right;font-size:max(16px,min(48px,65cqh));font-weight:700;line-height:1.1;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.push-more{flex:none;font-size:16px;opacity:.55;padding:0 16px}
+.push-error{flex:none;font-size:18px;color:#ff7b72;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.push-empty{flex:none;font-size:26px;opacity:.7;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* U15 weather card (D1): fills the region; large dominant temperature,
+   small kickers above/below it, wind as a tertiary line. U29: the card is a
+   size container and its lines wrap and shrink to the card instead of
+   holding fixed canvas px; the temp is a number and shrinks single-line. */
+.w-inner.weather-fill{width:100%;height:100%}
+.weather-card{box-sizing:border-box;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;height:100%;padding:24px 28px;font-family:-apple-system,sans-serif}
+/* U34: temperature left, details column right, the row centered; at half
+   width the same parts stack, left-aligned, temperature largest. */
+.weather-main{position:relative;z-index:1;max-width:100%;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4cqw}
+.weather-details{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1cqh;text-align:left}
+.w-inner.weather-fill[data-layout="half"] .weather-card{align-items:flex-start;padding:24px 36px}
+.w-inner.weather-fill[data-layout="half"] .weather-main{flex-direction:column;align-items:flex-start;justify-content:center;gap:1cqh}
+.weather-label{font-size:18px;text-transform:uppercase;letter-spacing:.1em;opacity:.6;font-weight:700}
+.weather-place{max-width:100%;font-size:max(16px,min(40px,6.5cqh));opacity:.6;text-transform:uppercase;letter-spacing:.12em;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.weather-temp{font-size:max(16px,min(70cqh,34cqw));font-weight:800;letter-spacing:-.03em;line-height:1;margin:0;white-space:nowrap}
+.w-inner.weather-fill[data-layout="half"] .weather-temp{font-size:max(16px,min(44cqh,30cqw))}
+.weather-summary{max-width:100%;font-size:max(16px,min(40px,6.5cqh));opacity:.65;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.weather-wind{max-width:100%;font-size:max(16px,min(34px,5.6cqh));opacity:.55;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* U23 weather symbols (3B): the region is a live sky scene for the resolved
+   condition; the text column overlays it. The scene's moving parts are
+   positioned by the widget's inline script from wall-clock phases (a fresh
+   render page per glass tick would freeze CSS keyframes), so this block
+   only draws the static frame. data-text on the card carries the
+   per-condition overlay palette: light is white with a soft shadow (mid and
+   dark skies), dark is navy #132b45 (pale skies and the clear day). */
+.weather-card{position:relative}
+.weather-scene{position:absolute;inset:0;overflow:hidden}
+.weather-label,.weather-place,.weather-temp,.weather-summary,.weather-wind{position:relative;z-index:1}
+.w-inner.weather-fill[data-layout="half"] .weather-place,.w-inner.weather-fill[data-layout="half"] .weather-summary{font-size:max(16px,min(30px,5.2cqh))}
+.w-inner.weather-fill[data-layout="half"] .weather-wind{font-size:max(16px,min(28px,4.8cqh))}
+.weather-card[data-text="light"] .weather-label,.weather-card[data-text="light"] .weather-place,.weather-card[data-text="light"] .weather-temp,.weather-card[data-text="light"] .weather-summary,.weather-card[data-text="light"] .weather-wind{text-shadow:0 1px 14px rgba(8,20,40,.55),0 1px 3px rgba(8,20,40,.4)}
+.weather-card[data-text="light"] .weather-label,.weather-card[data-text="light"] .weather-place{opacity:.85}
+.weather-card[data-text="dark"] .weather-label,.weather-card[data-text="dark"] .weather-place,.weather-card[data-text="dark"] .weather-temp,.weather-card[data-text="dark"] .weather-summary,.weather-card[data-text="dark"] .weather-wind{color:#132b45}
+.weather-card[data-text="dark"] .weather-label,.weather-card[data-text="dark"] .weather-place{opacity:.7}
+/* U36 procedural sky */
+.weather-condition-icon{position:relative;z-index:1;width:min(18cqh,96px);height:auto;flex:none;filter:drop-shadow(0 3px 8px rgba(4,14,30,.22))}
+.weather-fill[data-layout="half"] .weather-condition-icon{width:min(10cqw,44px)}
+.weather-scene .weather-cloud,.weather-scene .weather-orb,.weather-scene .weather-rain,.weather-scene .weather-rain-shimmer,.weather-scene .weather-snow,.weather-scene .weather-fog,.weather-scene .weather-lightning,.weather-scene .weather-stars{position:absolute;pointer-events:none}
+.weather-cloud{height:auto;aspect-ratio:1;animation-name:weather-cloud-drift;animation-timing-function:linear;animation-iteration-count:infinite}
+.weather-cloud svg{display:block;width:100%;height:auto;filter:blur(4px)}
+.weather-orb{left:73%;top:17%;width:12cqh;height:12cqh;border-radius:50%;opacity:.65}
+.weather-sun{background:#ffe08a;box-shadow:0 0 11cqh 3cqh rgba(255,220,130,.3)}
+.weather-moon{background:#f1eac8;box-shadow:0 0 8cqh 2cqh rgba(220,230,255,.28)}
+.weather-stars{inset:0;background-image:radial-gradient(circle at 11% 17%,#fff 1px,transparent 2px),radial-gradient(circle at 29% 38%,#fff 1px,transparent 2px),radial-gradient(circle at 48% 12%,#fff 1px,transparent 2px),radial-gradient(circle at 65% 46%,#fff 1px,transparent 2px),radial-gradient(circle at 88% 24%,#fff 1px,transparent 2px);animation:weather-star-glow 8s ease-in-out infinite}
+.weather-rain,.weather-snow{inset:-5% 0;width:100%;height:110%;animation:weather-rain-drift 36s linear infinite}
+.weather-rain svg,.weather-snow svg{display:block;width:100%;height:100%}
+.weather-rain line{stroke:#cde4ff;stroke-width:2.1;stroke-linecap:round;opacity:.66}
+.weather-rain-shimmer{inset:0;background:repeating-linear-gradient(106deg,transparent 0 42px,rgba(225,240,255,.055) 43px 45px,transparent 46px 86px);animation:weather-rain-shimmer 4s ease-in-out infinite}
+.weather-snow{animation-name:weather-snowfall;animation-duration:18s}
+.weather-snow circle{fill:#fff;opacity:.8}
+.weather-fog{inset:20% -15%;background:linear-gradient(180deg,transparent,rgba(226,233,240,.3),transparent);animation:weather-fog-drift 24s ease-in-out infinite}
+.weather-lightning{inset:0;background:radial-gradient(ellipse at 52% 18%,rgba(255,250,220,.74),transparent 68%);animation:weather-lightning 6s linear infinite;opacity:0}
+@keyframes weather-cloud-drift{from{transform:translateX(calc(-100cqw - 100%))}to{transform:translateX(calc(100cqw + 100%))}}
+@keyframes weather-rain-drift{0%,100%{transform:translate(0,0)}50%{transform:translate(2%,3%)}}
+@keyframes weather-rain-shimmer{0%,100%{opacity:.22}50%{opacity:.7}}
+@keyframes weather-snowfall{0%,100%{transform:translate(0,0)}50%{transform:translate(2%,5%)}}
+@keyframes weather-fog-drift{0%,100%{transform:translateX(-7%)}50%{transform:translateX(7%)}}
+@keyframes weather-star-glow{0%,100%{opacity:.35}50%{opacity:.85}}
+@keyframes weather-lightning{0%,13%,45%,100%{opacity:0}14%,16%,18%{opacity:.65}}
+/* U36 end */
+/* System health (U19): paged metric tiles from the built-in `system`
+   source. Each tile is a size container, so label, value and context scale
+   with the tile (cqh/cqw) instead of being cut off when a region gets
+   small; a lone tile (data-cols="1") fills the region and renders large.
+   Threshold colors come from data-level on the tile. The context line wraps
+   to a two-line backstop (U29); label and value stay single-line. */
+.w-inner.sys-fill{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;box-sizing:border-box;padding:14px 18px;font-family:-apple-system,sans-serif}
+.sys-grid{display:grid;grid-auto-rows:1fr;gap:12px;flex:1 1 auto;min-height:0;width:100%}
+.sys-tile{container-type:size;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:12px 16px;box-sizing:border-box;border-radius:14px;background:#ffffff0d;overflow:hidden}
+.sys-label{font-size:min(20px,15cqh);font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sys-value{font-size:min(64px,38cqh,19cqw);font-weight:800;line-height:1.05;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sys-bar{flex:none;width:100%;height:min(10px,4cqh);border-radius:999px;background:#ffffff1a;overflow:hidden}
+.sys-bar-fill{height:100%;border-radius:999px;background:#f2f5fa}
+.sys-context{font-size:max(16px,min(18px,13cqh));opacity:.6;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sys-tile[data-level="warn"] .sys-value{color:#ffb454}
+.sys-tile[data-level="warn"] .sys-bar-fill{background:#ffb454}
+.sys-tile[data-level="crit"] .sys-value{color:#ff7b72}
+.sys-tile[data-level="crit"] .sys-bar-fill{background:#ff7b72}
+.sys-grid[data-cols="1"] .sys-value{font-size:min(200px,42cqh,22cqw)}
+.sys-grid[data-cols="1"] .sys-label{font-size:min(28px,10cqh)}
+.sys-grid[data-cols="1"] .sys-context{font-size:max(16px,min(26px,8cqh))}
+.sys-page{flex:none;text-align:center;font-size:16px;opacity:.55;letter-spacing:.08em}
+.sys-empty{font-size:26px;opacity:.7;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+/* Timer (U23): a ring that empties as time runs out, digits inside. Full
+   width puts the label, end time and cycle "Next" line beside the ring;
+   half width stacks them under it. The fill root and the ring are size
+   containers, so every size follows the region; nothing drops below the
+   16 px floor. The done card is a green frame, the toast's border color. */
+.w-inner.timer-fill{width:100%;height:100%;container-type:size;display:flex;align-items:center;justify-content:center;gap:5cqw;box-sizing:border-box;padding:4cqh 5cqw;font-family:-apple-system,sans-serif}
+.timer-fill[data-layout="half"]{flex-direction:column;gap:2.5cqh;padding:3cqh 4cqw}
+.timer-ring{position:relative;flex:none;height:88cqh;aspect-ratio:1;container-type:size}
+.timer-fill[data-layout="half"] .timer-ring{height:min(66cqh,88cqw)}
+.timer-ring svg{position:absolute;inset:0;width:100%;height:100%}
+.timer-track{fill:none;stroke:#ffffff1a;stroke-width:6}
+.timer-arc{fill:none;stroke:#5b8cff;stroke-width:6;stroke-linecap:round}
+.timer-fill[data-status="paused"] .timer-arc{stroke:#ffb454}
+.timer-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh;text-align:center}
+.timer-kicker{font-size:max(16px,6cqw);font-weight:700;letter-spacing:.04em;opacity:.7;white-space:nowrap}
+.timer-digits{font-size:26cqw;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.timer-digits[data-long]{font-size:19cqw}
+.timer-total{font-size:max(16px,7cqw);opacity:.6;font-variant-numeric:tabular-nums;white-space:nowrap}
+.timer-side{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3cqh}
+.timer-fill[data-layout="half"] .timer-side{flex:none;width:100%;align-items:center;text-align:center;gap:1cqh}
+.timer-label{max-width:100%;font-size:max(16px,min(64px,13cqh));font-weight:800;line-height:1.1;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.timer-status{max-width:100%;font-size:max(16px,min(36px,8cqh));opacity:.7;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.timer-next{max-width:100%;font-size:max(16px,min(30px,7cqh));opacity:.6;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.timer-fill[data-layout="half"] .timer-label{font-size:max(16px,min(30px,6.5cqh))}
+.timer-fill[data-layout="half"] .timer-status,.timer-fill[data-layout="half"] .timer-next{font-size:max(16px,min(22px,4.6cqh))}
+.timer-done{width:100%;height:100%;box-sizing:border-box;border:6px solid #3fb950;border-radius:24px;background:#3fb9501a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqh;text-align:center}
+.timer-done-title{max-width:92%;font-size:max(16px,min(72px,15cqh,9cqw));font-weight:800;color:#3fb950;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.timer-done-total{font-size:max(16px,min(120px,26cqh,18cqw));font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.timer-done-at{font-size:max(16px,min(32px,7cqh));opacity:.7}
+
+/* News (U25): three looks over the built-in `news` source
+   (docs/design/news.md). Sizes follow the accepted mockup, with every
+   half-width size raised to the 16 px floor. Focus and roll headlines and
+   summaries clamp to two lines; row titles wrap and are never ellipsized
+   (a half row puts source and age on their own line so the title gets the
+   full width); the dimmed next line clips with an ellipsis, and the meta
+   and on-deck lines wrap to a two-line backstop (U29). */
+.w-inner.news-fill{width:100%;height:100%;box-sizing:border-box;container-type:size;display:flex;flex-direction:column;justify-content:center;min-width:0;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,sans-serif;color:#f2f5fa}
+.news-src{text-transform:uppercase;letter-spacing:.1em;font-weight:800}
+.news-age,.news-count{font-variant-numeric:tabular-nums}
+.news-meta{font-size:max(16px,min(22px,4.6cqh));opacity:.55;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.news-headline,.news-lead{font-weight:800;line-height:1.15;letter-spacing:-.015em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.news-summary{font-size:max(16px,4.8cqh);opacity:.65;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.news-empty{font-size:26px;opacity:.7;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* U34: the focus look sizes headline, summary, meta and next lines from the
+   container (about 72 / 30 / 23 / 20 px at 1280x480) so the story fills the
+   height. Next items are hidden, not shrunk, when the container gets short. */
+.w-inner.news-focus{padding:0 6cqw;gap:3.5cqh}
+.news-focus .news-headline{font-size:max(16px,15cqh)}
+.news-focus .news-summary{font-size:max(16px,6.25cqh)}
+.news-focus .news-meta{font-size:max(16px,4.8cqh)}
+.news-next{margin-top:2.5cqh;display:grid;gap:2cqh;min-width:0}
+.news-next-item{font-size:max(16px,4.2cqh);opacity:.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-inner.news-focus[data-layout="half"]{padding:0 6.5cqw;gap:3.4cqh}
+.news-focus[data-layout="half"] .news-headline{font-size:max(16px,min(11cqh,8.4cqw));-webkit-line-clamp:4}
+.news-focus[data-layout="half"] .news-summary{font-size:max(16px,min(6cqh,4.5cqw))}
+.news-focus[data-layout="half"] .news-meta,.news-focus[data-layout="half"] .news-next-item{font-size:max(16px,min(4.4cqh,3.4cqw))}
+/* Also drop them in a narrow slot, where the half size would sit at the floor. */
+@container (max-height:340px),(max-width:480px){.news-next{display:none}}
+.w-inner.news-rows{padding:6.25cqh 4cqw}
+.news-row-list{display:flex;flex-direction:column;gap:2.5cqh;min-height:0}
+.news-row{display:grid;grid-template-columns:210px 1fr 110px;grid-template-areas:"src title age";align-items:center;column-gap:26px;padding:10px 22px;border-radius:12px;background:#ffffff08;min-width:0}
+.news-row-source{grid-area:src;font-size:max(16px,3.55cqh);text-transform:uppercase;letter-spacing:.1em;opacity:.55;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.news-row-title{grid-area:title;min-width:0;font-size:max(16px,4.8cqh);font-weight:650;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.news-row-age{grid-area:age;text-align:right;font-size:max(16px,4cqh);opacity:.45}
+.w-inner.news-rows[data-layout="half"]{padding:22px 32px}
+.news-rows[data-layout="half"] .news-row-list{gap:10px}
+.news-rows[data-layout="half"] .news-row{grid-template-columns:1fr auto;grid-template-areas:"src age" "title title";row-gap:4px;column-gap:14px;padding:8px 16px}
+.news-rows[data-layout="half"] .news-row-source,.news-rows[data-layout="half"] .news-row-age{font-size:16px}
+.news-rows[data-layout="half"] .news-row-title{font-size:max(16px,4cqh)}
+.w-inner.news-roll{padding:44px 76px 40px}
+.news-masthead{text-align:center;font-size:max(16px,5.4cqh);font-weight:800;letter-spacing:.22em;text-transform:uppercase;padding-bottom:18px;margin-bottom:26px;border-bottom:3px solid #f2f5fa;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.news-masthead::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:1px;background:#f2f5fa}
+.news-roll .news-lead{font-size:max(16px,9.2cqh)}
+.news-roll .news-summary{font-size:max(16px,4.6cqh);margin-top:2.5cqh}
+.news-roll .news-meta{font-size:max(16px,min(19px,4cqh));margin-top:2cqh}
+.news-ondeck{margin-top:22px;padding-top:20px;border-top:1px solid #ffffff2b;font-size:max(16px,min(23px,4.8cqh));overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.news-ondeck-label{font-size:16px;text-transform:uppercase;letter-spacing:.12em;opacity:.45;font-weight:800;margin-right:8px}
+.news-ondeck-title{font-weight:600}
+.w-inner.news-roll[data-layout="half"]{padding:28px 40px 24px}
+.news-roll[data-layout="half"] .news-masthead{font-size:18px;padding-bottom:12px;margin-bottom:16px}
+.news-roll[data-layout="half"] .news-lead{font-size:max(16px,5.6cqh)}
+.news-roll[data-layout="half"] .news-summary,.news-roll[data-layout="half"] .news-meta,.news-roll[data-layout="half"] .news-ondeck{font-size:16px}
+.news-roll[data-layout="half"] .news-ondeck{margin-top:14px;padding-top:14px}
+/* Long titles "all" (U32): no clamp or ellipsis on any title; wrap, then
+   shrink (container-relative, never below 16px), and the rows look pages. */
+.news-fill[data-long="all"] .news-headline,.news-fill[data-long="all"] .news-lead,.news-fill[data-long="all"] .news-row-title,.news-fill[data-long="all"] .news-ondeck{display:block;-webkit-line-clamp:unset;overflow:visible;text-overflow:clip}
+.news-fill[data-long="all"] .news-next-item{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.news-focus[data-long="all"] .news-headline{font-size:max(16px,min(56px,7.9cqh))}
+.news-focus[data-long="all"][data-layout="half"] .news-headline{font-size:max(16px,min(34px,6.2cqh))}
+.news-rows[data-long="all"] .news-row-title{font-size:max(16px,min(23px,4.4cqh))}
+.news-rows[data-long="all"][data-layout="half"] .news-row-title{font-size:max(16px,min(19px,4cqh))}
+.news-roll[data-long="all"] .news-lead{font-size:max(16px,min(44px,6.6cqh))}
+.news-roll[data-long="all"][data-layout="half"] .news-lead{font-size:max(16px,min(27px,5cqh))}
+/* Template widgets (U18): the region's sandboxed frame fills it; the
+   template draws everything inside, on a transparent background. */
+.w-inner.tpl-fill{width:100%;height:100%}
+.tpl-frame{display:block;width:100%;height:100%;border:0;background:transparent}
+.media-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;height:100%;background:linear-gradient(135deg,#151d2b,#0b1018);font:700 26px -apple-system,sans-serif;letter-spacing:.04em}
+.widget[data-align-v="start"] .media-placeholder{justify-content:flex-start}
+.widget[data-align-v="end"] .media-placeholder{justify-content:flex-end}
+.widget[data-align-h="start"] .media-placeholder{align-items:flex-start}
+.widget[data-align-h="end"] .media-placeholder{align-items:flex-end}
+.media-placeholder .media-icon{font-size:44px;color:#5b8cff}
+.media-placeholder .media-live{font-size:14px;letter-spacing:.14em;color:#ff7b72}
+.plugin-placeholder .media-icon{color:#d2a8ff}
+
+.photo-frame{--align-x:50%;--align-y:50%;width:100%;height:100%;background:linear-gradient(135deg,#2a3a55 0%,#1a2436 40%,#0e141f 100%);
+  display:flex;align-items:center;justify-content:center;position:relative}
+.photo-frame[data-align-h="start"]{--align-x:0%;justify-content:flex-start}
+.photo-frame[data-align-h="end"]{--align-x:100%;justify-content:flex-end}
+.photo-frame[data-align-v="start"]{--align-y:0%;align-items:flex-start}
+.photo-frame[data-align-v="end"]{--align-y:100%;align-items:flex-end}
+
+/* Source activity state (D1): a bound widget reflects its source's state.
+   The pill scales from the single --state-pill-font-size variable; em-based
+   padding and radius follow its font size. */
+:root{--state-pill-font-size:24px}
+.state-pill{position:absolute;top:.55em;right:.7em;z-index:2;padding:.28em .6em;border-radius:.4em;background:#0d121add;color:#8b96a5;font-family:-apple-system,sans-serif;font-weight:600;font-size:var(--state-pill-font-size);line-height:1;letter-spacing:.04em}
+.widget[data-source-state="error"] > .state-pill{color:#ff7b72}
+.widget[data-source-state="idle"] > .w-inner{opacity:.45}
+.widget[data-source-state="error"] > .w-inner{opacity:.45}
+.state-unavailable{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;height:100%;box-sizing:border-box;text-align:center;font-family:-apple-system,sans-serif}
+.state-unavailable-title{font-size:44px;font-weight:800;line-height:1}
+/* U29: the reason wraps against the widget box (the nearest size container
+   above .w-inner.mode-contain), shrinking to the 16px floor first. */
+.state-unavailable-reason{max-width:100%;font-size:max(16px,min(18px,3.8cqh));color:#8b96a5;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* U5 region fallback: a one-line reason marker under the fallback body,
+   naming the primary kind, its degraded state and the failure reason. Sized from the same
+   --state-pill-font-size scale as the state pill so the U14 sitting can
+   size both together. */
+.fallback-note{position:absolute;left:0;right:0;bottom:.4em;z-index:2;box-sizing:border-box;padding:.28em .7em;border-radius:.4em;background:#0d121add;color:#8b96a5;font-family:-apple-system,sans-serif;font-weight:600;font-size:var(--state-pill-font-size);line-height:1.2;letter-spacing:.04em;text-align:center}
+
+/* U13 interrupt notice: full-canvas scene-level overlay inside .canvas, so
+   it covers whatever rule, slot, or draft is underneath. Amber accent
+   matches the sessions widget's waiting highlight (#ffb454). */
+.interrupt-notice{position:absolute;inset:0;z-index:5;box-sizing:border-box;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#0b0d10f2;border-top:8px solid #ffb454;text-align:center;font-family:-apple-system,sans-serif;padding:32px}
+.interrupt-title{font-size:30px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#ffb454}
+/* U29: the agent or harness name wraps and shrinks instead of clipping. */
+.interrupt-name{font-size:max(16px,min(64px,13.4cqh));font-weight:800;line-height:1.15;color:#f2f5fa;max-width:90%;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.interrupt-meta{font-size:24px;color:#8b96a5;letter-spacing:.06em}
+/* U13 work toast: a bottom strip overlay confirming a finished turn on
+   whatever is showing. Quiet green: work returned, nothing needs input. */
+.work-toast{position:absolute;left:0;right:0;bottom:0;z-index:5;box-sizing:border-box;padding:16px 28px;background:#0b0d10e6;border-top:3px solid #3fb950;color:#f2f5fa;font:600 26px -apple-system,sans-serif;text-align:center;letter-spacing:.02em}
+/* U27 service status headline: alert-only, over the right half of any
+   scene on the same layer as the toast and interrupt (owner 1A). Sizes
+   from the mockup's half-width headline; nothing below 16 px. Tone colors
+   match system health's warn/crit plus blue maintenance and grey unknown. */
+.status-alert{position:absolute;top:0;right:0;bottom:0;width:50%;z-index:4;box-sizing:border-box;container-type:size;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 36px;background:#0b0d10;border-left:4px solid #8b96a5;font-family:-apple-system,sans-serif;color:#f2f5fa}
+/* U29: the component kicker wraps to a two-line backstop; the incident
+   title keeps its clamp and gains the container formula and floor. */
+.status-kicker{font-size:max(16px,min(18px,3.8cqh));font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.6;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.status-word{font-size:70px;font-weight:800;line-height:1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-title{font-size:max(16px,min(19px,4cqh));font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.status-meta{font-size:16px;color:#8b96a5}
+/* The age badge is the shared .state-pill (the D1 quiet badge as built),
+   so the U14 --state-pill-font-size check sizes it with every other pill. */
+.status-alert.tone-major{border-left-color:#ff7b72}
+.status-alert.tone-major .status-word{color:#ff7b72}
+.status-alert.tone-warn{border-left-color:#fbbf24}
+.status-alert.tone-warn .status-word{color:#fbbf24}
+.status-alert.tone-maint{border-left-color:#5b8cff}
+.status-alert.tone-maint .status-word{color:#5b8cff}
+.status-alert.tone-unknown .status-word{color:#8b96a5}
+.status-alert.tone-resolved .status-word,.status-alert.tone-resolved .status-title{opacity:.55}
+/* U27 outage toast: the U13 strip, red instead of green. */
+.work-toast.status-toast{border-top-color:#ff7b72}
+
+/* Sports scores (U28): the scorebug and the between-games card, from the
+   mockup's accepted look. One markup for both widths; data-layout switches
+   the full scorebug (huge middle score) and the stacked half (sides as
+   rows, points at the right, clock and second line along the bottom), and
+   the full card (last + next + third line) vs the two stacked next blocks.
+   Team colors ride --team, set inline per side; sides without a validated
+   color take data-neutral and draw the neutral wash. Nothing below 16 px. */
+.sports-fill{width:100%;height:100%;box-sizing:border-box;container-type:size;font-family:-apple-system,sans-serif;color:#f2f5fa}
+.sports-empty{display:flex;align-items:center;justify-content:center;height:100%;font-size:24px;color:#8b96a5}
+.sports-bug{display:grid;grid-template-columns:1fr auto 1fr;height:100%}
+.sports-side{position:relative;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:0 24px;overflow:hidden}
+.sports-side::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--team,#26303c),transparent 85%);opacity:.28}
+.sports-side[data-neutral]::before{display:none}
+.sports-side>*{position:relative}
+.sports-side[data-dim]{opacity:.38;filter:saturate(.3)}
+.sports-mark{position:relative;flex:none;width:min(31cqh,12cqw);height:min(31cqh,12cqw);border-radius:50%;display:grid;place-items:center;font-size:max(16px,min(8.3cqh,3.2cqw));font-weight:800;color:#fff;background:var(--team,#26303c);overflow:hidden}
+.sports-mark img{position:absolute;inset:10%;width:80%;height:80%;object-fit:contain}
+.sports-mark:has(img){background:#ffffff12;color:transparent}
+.sports-abbr{font-size:max(16px,min(44px,9.2cqh));font-weight:800;letter-spacing:.02em;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sports-record{font-size:max(16px,min(20px,4.2cqh));opacity:.5;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sports-mid{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:0 30px;min-width:0}
+.sports-score{font-size:max(16px,min(40cqh,13cqw));font-weight:800;line-height:.9;letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sports-clock{font-size:max(16px,min(30px,6.3cqh));font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* U29: the second line wraps and shrinks to its own width instead of being
+   cut off at one line and a fixed 520px cap. */
+.sports-second{font-size:max(16px,min(24px,2cqw));opacity:.6;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sports-pts{display:none;margin-left:auto;font-size:max(16px,min(20cqh,15cqw));font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+/* Half width: the mockup's stacked scorebug. */
+.sports-fill[data-layout="half"] .sports-bug{grid-template-columns:1fr;grid-template-rows:1fr 1fr auto}
+.sports-fill[data-layout="half"] .sports-side{flex-direction:row;justify-content:flex-start;padding:0 40px;gap:22px}
+.sports-fill[data-layout="half"] .sports-side::before{background:linear-gradient(90deg,var(--team,#26303c),transparent 80%)}
+.sports-fill[data-layout="half"] .sports-mark{width:min(20cqh,15cqw);height:min(20cqh,15cqw);font-size:max(16px,min(5.8cqh,4.4cqw))}
+.sports-fill[data-layout="half"] .sports-abbr{font-size:max(16px,min(40px,8.4cqh));flex:none}
+.sports-fill[data-layout="half"] .sports-record{font-size:max(16px,min(18px,3.8cqh))}
+.sports-fill[data-layout="half"] .sports-pts{display:block}
+.sports-fill[data-layout="half"] .sports-score{display:none}
+.sports-fill[data-layout="half"] .sports-mid{flex-direction:row;justify-content:space-between;padding:14px 40px;gap:16px}
+.sports-fill[data-layout="half"] .sports-clock{font-size:max(16px,min(26px,5.4cqh))}
+.sports-fill[data-layout="half"] .sports-second{flex:1;min-width:0;text-align:right;font-size:max(16px,min(20px,3.2cqw))}
+/* Between games: the full card and its half variant. */
+.sports-off{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;height:100%}
+.sports-block{display:flex;flex-direction:column;justify-content:center;gap:2.4cqh;padding:0 4.7cqw;min-width:0}
+.sports-block+.sports-block{border-left:2px solid #ffffff12}
+.sports-kicker{font-size:max(16px,3.75cqh);opacity:.6;text-transform:uppercase;letter-spacing:.12em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sports-big{font-size:max(16px,min(20.8cqh,8cqw));font-weight:800;line-height:1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sports-line{font-size:max(16px,min(7.9cqh,3cqw));font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sports-meta{font-size:max(16px,min(5.8cqh,2.2cqw));opacity:.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* U34: the opponent's mark beside its name and the records. */
+.sports-opp{position:relative;display:flex;flex-direction:row;align-items:center;gap:1.6cqw;min-width:0}
+.sports-opp .sports-mark{width:min(15cqh,6cqw);height:min(15cqh,6cqw);font-size:max(16px,min(4.4cqh,1.7cqw))}
+.sports-opp-text{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.6cqh}
+.sports-rec{font-size:max(16px,min(4.6cqh,1.8cqw));opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sports-third{grid-column:1/-1;font-size:max(16px,min(4.2cqh,1.6cqw));opacity:.55;padding:6px 60px;border-top:2px solid #ffffff12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sports-fill[data-layout="half"] .sports-off{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+.sports-fill[data-layout="half"] .sports-block{padding:0 6cqw;gap:1.2cqh}
+.sports-fill[data-layout="half"] .sports-block+.sports-block{border-left:0;border-top:2px solid #ffffff12}
+.sports-fill[data-layout="half"] .sports-big{font-size:max(16px,min(10cqh,9cqw))}
+.sports-fill[data-layout="half"] .sports-meta{font-size:max(16px,min(4cqh,3.2cqw))}
+.sports-fill[data-layout="half"] .sports-opp{gap:3cqw}
+.sports-fill[data-layout="half"] .sports-opp .sports-mark{width:min(15cqh,12cqw);height:min(15cqh,12cqw);font-size:max(16px,min(4.4cqh,3.4cqw))}
+.sports-fill[data-layout="half"] .sports-rec{font-size:max(16px,min(3.8cqh,3cqw))}
+.sports-fill[data-layout="half"] .sports-opp-text .sports-meta{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+/* U28 sports toast: the U13 strip in the credited team's color. */
+.work-toast.sports-toast{border-top-color:var(--team,#3fb950);display:flex;align-items:center;justify-content:center;gap:18px;text-align:left}
+.sports-toast-logo{width:44px;height:44px;object-fit:contain;flex:none}
+
+/* Selected Weather templates. Scoped adaptations of the frozen references. */
+.weather-template{position:relative;height:480px;overflow:hidden;color:#fff;container-type:size;background:#172b3e}
+.weather-template .backdrop,.weather-template .veil{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.weather-template[data-night="true"] .backdrop{filter:brightness(.45) saturate(.7)}
+.weather-template .veil{background:linear-gradient(90deg,#04162499,transparent 85%),linear-gradient(0deg,#041624b3,transparent 65%)}
+.weather-template header{position:absolute;top:27px;left:36px;right:36px;display:flex;justify-content:space-between;align-items:start;gap:20px}
+.weather-template .location{font-size:21px;letter-spacing:1px;font-weight:600}
+.weather-template .eyebrow{font-size:13px;letter-spacing:3px;text-transform:uppercase;margin-bottom:7px;opacity:.8}
+.weather-template .date{text-align:right;font-size:17px;line-height:1.5}
+.weather-template .current{position:absolute;left:36px;top:104px;width:560px}
+.weather-template .reading{display:flex;align-items:center;gap:16px}
+.weather-template .temp{font-size:148px;line-height:.95;letter-spacing:-8px;font-weight:400}
+.weather-template .unit{font-size:.5em;vertical-align:top;position:relative;top:10px;letter-spacing:-3px}
+.weather-template .current svg{width:100px;height:100px;flex:none}
+.weather-template .condition{font-size:27px;line-height:1.2;margin-top:13px}
+.weather-template .metrics{font-size:17px;line-height:1.7;margin-top:9px;opacity:.9}
+.weather-template .forecast{position:absolute;left:36px;right:36px;bottom:24px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:91px;border-top:1px solid #ffffff55;padding-top:13px;gap:12px}
+.weather-template .cell{display:grid;grid-template-columns:44px 50px 1fr;gap:12px;align-items:center;min-width:0}
+.weather-template .day{font-size:18px;font-weight:600}
+.weather-template .cell svg{width:48px;height:48px}
+.weather-template .range{font-size:22px;white-space:nowrap}
+.weather-template .low{font-size:18px;opacity:.65;margin-left:8px}
+.weather-template.half header{left:26px;right:26px;top:24px}
+.weather-template.half .date{font-size:16px}
+.weather-template.half .current{left:28px;right:28px;top:110px;width:auto}
+.weather-template.half .temp{font-size:122px}
+.weather-template.half .current svg{width:88px;height:88px}
+.weather-template.half .condition{font-size:25px}
+.weather-template.half .forecast{left:26px;right:26px;height:101px;gap:8px;bottom:22px}
+.weather-template.half .cell{grid-template-columns:1fr 1fr;gap:3px;text-align:center}
+.weather-template.half .day{grid-column:1/-1;font-size:17px}
+.weather-template.half .cell svg{width:42px;height:42px}
+.weather-template.half .range{font-size:21px}
+.weather-template.half .low{display:block;margin:2px 0 0;font-size:17px}
+.weather-template.a .temp{font-family:Georgia,serif}
+.weather-template.a .current,.weather-template.a header{text-shadow:0 2px 15px #041624b3}
+.weather-template.a .forecast{background:#07182755;border:1px solid #ffffff30;border-radius:12px;padding:12px 20px;backdrop-filter:blur(12px)}
+.weather-template.a.half .backdrop{object-position:60% center}
+.weather-template.a.half .current{top:105px}
+.weather-template.a.half .forecast{padding:10px 8px}
+.weather-template.b .veil{background:linear-gradient(0deg,#07141b77,#07141b44)}
+.weather-template.b .current{top:106px;left:36px;width:495px;padding:21px 28px 18px;background:#10232b99;border:1px solid #d4eafa55;border-radius:24px;backdrop-filter:blur(18px)}
+.weather-template.b .temp{font-weight:600;font-size:123px}
+.weather-template.b .current svg{width:82px;height:82px}
+.weather-template.b .condition{font-size:27px;margin-top:6px}
+.weather-template.b .metrics{margin-top:6px}
+.weather-template.b .forecast{left:580px;right:36px;top:106px;bottom:auto;height:332px;padding:14px 25px;display:flex;flex-direction:column;gap:0;border:1px solid #d4eafa55;border-radius:24px;background:#0a1b2599;backdrop-filter:blur(18px)}
+.weather-template.b .cell{flex:1;grid-template-columns:1fr 65px 1fr;border-bottom:1px solid #ffffff22;gap:25px}
+.weather-template.b .cell:last-child{border:0}
+.weather-template.b .range{text-align:right}
+.weather-template.b .low{margin-left:24px}
+.weather-template.b.half .current{left:26px;right:26px;width:auto;top:92px;padding:18px 24px;height:231px}
+.weather-template.b.half .reading{justify-content:center}
+.weather-template.b.half .temp{font-size:100px}
+.weather-template.b.half .current svg{width:76px;height:76px}
+.weather-template.b.half .condition,.weather-template.b.half .metrics{text-align:center}
+.weather-template.b.half .condition{font-size:23px}
+.weather-template.b.half .metrics{font-size:16px;line-height:1.4}
+.weather-template.b.half .forecast{display:grid;top:auto;bottom:22px;height:116px;left:26px;right:26px;padding:10px 12px;gap:6px}
+.weather-template.b.half .cell{display:grid;grid-template-columns:1fr 1fr;border:0;gap:2px}
+.weather-template.b.half .day{grid-column:1/-1}
+.weather-template.b.half .range{text-align:center;font-size:19px}
+.weather-template.b.half .low{margin:2px 0 0;font-size:16px}
+.weather-template.c{color:#37392e;background:#f4ead5;font-family:Georgia,serif}
+.weather-template.c .veil{background:linear-gradient(90deg,#f7eed9aa,transparent 65%)}
+.weather-template.c .eyebrow,.weather-template.c .date,.weather-template.c .metrics,.weather-template.c .day,.weather-template.c .range{font-family:Arial,sans-serif}
+.weather-template.c .current{top:100px;left:40px}
+.weather-template.c .temp{font-size:152px;font-weight:400;color:#293b3a}
+.weather-template.c .current svg{width:95px;height:95px;filter:sepia(.4) saturate(.65)}
+.weather-template.c .condition{font-size:30px}
+.weather-template.c .metrics{font-size:17px}
+.weather-template.c .forecast{background:#f6eddbd9;border-top:1px solid #685d4455;border-bottom:1px solid #685d4455;padding:12px 20px;height:92px;left:0;right:0;bottom:22px;gap:22px}
+.weather-template.c .cell{padding-left:15px;border-right:1px solid #685d4433}
+.weather-template.c .cell:last-child{border:0}
+.weather-template.c .cell svg{filter:sepia(.4) saturate(.6)}
+.weather-template.c.half .veil{background:linear-gradient(90deg,#f7eed9dd,#f7eed966)}
+.weather-template.c.half .backdrop{object-position:35% center}
+.weather-template.c.half .current{top:110px}
+.weather-template.c.half .temp{font-size:120px}
+.weather-template.c.half .condition{font-size:28px}
+.weather-template.c.half .forecast{left:0;right:0;bottom:22px;height:112px;padding:10px 14px;gap:0}
+.weather-template.c.half .cell{padding:0 5px}
+.weather-template.c.half .range{font-size:20px}
+.weather-template.d{color:#eef4f3}
+.weather-template.d .veil{background:linear-gradient(90deg,#04101f88,transparent 85%),linear-gradient(0deg,#04101f77,transparent 80%)}
+.weather-template.d header{color:#c5dce5}
+.weather-template.d .eyebrow{letter-spacing:4px}
+.weather-template.d .current{left:auto;right:55px;top:125px;width:520px;text-align:center}
+.weather-template.d .reading{justify-content:center}
+.weather-template.d .temp{font-size:132px;font-weight:300}
+.weather-template.d .current svg{width:100px;height:100px}
+.weather-template.d .condition{letter-spacing:1px;font-size:25px}
+.weather-template.d .metrics{color:#b5d4df}
+.weather-template.d .forecast{display:flex;flex-direction:column;left:38px;top:104px;width:334px;right:auto;bottom:28px;height:auto;padding:10px 18px;border:1px solid #9bc5d14d;border-radius:3px;background:#04101f55;gap:0}
+.weather-template.d .cell{flex:1;grid-template-columns:1fr 62px 1fr;border-bottom:1px solid #9bc5d133}
+.weather-template.d .cell:last-child{border:0}
+.weather-template.d .range{font-size:23px}
+.weather-template.d .day{color:#b5d4df}
+.weather-template.d.half .current{left:25px;right:25px;top:122px;width:auto}
+.weather-template.d.half .temp{font-size:114px}
+.weather-template.d.half .current svg{width:85px;height:85px}
+.weather-template.d.half .forecast{display:grid;top:auto;bottom:23px;height:101px;left:26px;right:26px;width:auto;padding:8px;gap:6px}
+.weather-template.d.half .cell{display:grid;grid-template-columns:1fr 1fr;border:0;gap:2px}
+.weather-template.d.half .range{font-size:20px}
+.weather-template.d.half .day{grid-column:1/-1}
+.weather-template.d.half .backdrop{object-position:68% center}
+.weather-template.e{color:#313c32;background:#ede9dc;font-family:Georgia,serif}
+.weather-template.e .veil{background:linear-gradient(90deg,#f4efdf99,transparent 75%)}
+.weather-template.e .eyebrow,.weather-template.e .date,.weather-template.e .metrics,.weather-template.e .day,.weather-template.e .range{font-family:Arial,sans-serif}
+.weather-template.e .location{font-family:Georgia,serif;letter-spacing:0;font-size:25px;font-weight:400}
+.weather-template.e .current{left:48px;top:111px;width:550px}
+.weather-template.e .temp{font-size:146px;letter-spacing:-9px}
+.weather-template.e .current svg{width:86px;height:86px;filter:sepia(.65) saturate(.5)}
+.weather-template.e .condition{font-size:29px}
+.weather-template.e .metrics{font-size:17px}
+.weather-template.e .forecast{border-color:#66745a66;background:#f5f0e2aa;padding:11px 20px;bottom:24px}
+.weather-template.e .cell svg{filter:sepia(.65) saturate(.5)}
+.weather-template.e.half .backdrop{object-position:36% center}
+.weather-template.e.half .veil{background:linear-gradient(90deg,#f4efdfcc,#f4efdf55)}
+.weather-template.e.half .current{top:105px;left:30px}
+.weather-template.e.half .temp{font-size:125px}
+.weather-template.e.half .condition{font-size:28px}
+.weather-template.e.half .forecast{padding:10px 4px}
+.weather-template.c .current .weather-condition-icon,.weather-template.c .cell .weather-condition-icon,.weather-template.e .current .weather-condition-icon,.weather-template.e .cell .weather-condition-icon{filter:brightness(.42) sepia(.7) saturate(.6)}
+.weather-template.e .date{background:#f5f0e2e8;padding:8px 12px;margin:0;border-radius:3px}
+.weather-template.d .metrics{color:#e9f3f7;text-shadow:0 2px 6px #000,0 0 12px #000}
+.weather-template.d .forecast{background:#04101fb3}
+.weather-template{position:relative;width:100%;height:100%;overflow:hidden;color:#fff;container-type:size;background:#172b3e;font-family:Arial,sans-serif;box-sizing:border-box}
+.weather-template *{box-sizing:border-box}
+.weather-template .weather-condition-icon{filter:none}
+.weather-template .eyebrow:empty{display:none}
+.weather-template .location{max-width:290px;overflow-wrap:anywhere;line-height:1.15}
+.weather-template .date{flex:none}
+.weather-template .notice{position:absolute;left:26px;right:26px;bottom:137px;font-size:16px;line-height:1.2;text-align:center;color:inherit;background:#101820e6;color:#fff;border-radius:4px;padding:4px 8px;z-index:2}
+.weather-template.full.b .notice,.weather-template.full.d .notice{left:auto;right:48px;width:460px;bottom:22px}
+.weather-template .empty{position:absolute;inset:100px 30px 25px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;font-size:20px;background:#101820dd;color:#fff;border-radius:12px}
+.weather-template .empty strong{font-size:34px}
+.weather-template.default .weather-orb{display:none}
+.weather-template.default .veil{background:linear-gradient(180deg,#08132244,#08132255 50%,#081322cc)}
+.weather-template.default header{left:44px;right:44px;top:26px}
+.weather-template.default .location{font-size:23px;font-weight:400;letter-spacing:0;max-width:700px}
+.weather-template.default .date{font-size:17px}
+.weather-template.default .current{top:88px;left:30px;right:30px;width:auto;text-align:center;text-shadow:0 1px 5px #0009}
+.weather-template.default .reading{justify-content:center;gap:32px;height:174px}
+.weather-template.default .current svg{width:176px;height:176px}
+.weather-template.default .temp{font-size:152px;font-weight:700;letter-spacing:-5px}
+.weather-template.default .unit{font-size:1em;top:0;vertical-align:baseline}
+.weather-template.default .condition{font-size:34px;font-weight:600;margin:0 0 8px}
+.weather-template.default .metrics{font-size:21px;line-height:1.45;margin:0}
+.weather-template.default .forecast{left:44px;right:44px;bottom:26px;height:90px;gap:8px;padding-top:14px}
+.weather-template.default .cell{grid-template-columns:50px 60px 1fr;text-align:left;gap:12px}
+.weather-template.default .day{font-size:20px}
+.weather-template.default .cell svg{width:60px;height:60px}
+.weather-template.default .range{font-size:24px;font-weight:600}
+.weather-template.default .low{display:block;font-size:20px;margin:3px 0 0}
+.weather-template.default.half header{left:28px;right:28px;top:24px}
+.weather-template.default.half .location{font-size:20px;max-width:260px}
+.weather-template.default.half .date{font-size:16px}
+.weather-template.default.half .current{top:98px}
+.weather-template.default.half .reading{height:166px;gap:20px}
+.weather-template.default.half .current svg{width:152px;height:152px}
+.weather-template.default.half .temp{font-size:110px}
+.weather-template.default.half .condition{font-size:30px}
+.weather-template.default.half .metrics{font-size:18px;line-height:1.5}
+.weather-template.default.half .forecast{left:28px;right:28px;bottom:24px;height:105px;padding-top:12px}
+.weather-template.default.half .cell{grid-template-columns:1fr 1fr;gap:2px;text-align:center}
+.weather-template.default.half .day{grid-column:1/-1;font-size:17px}
+.weather-template.default.half .cell svg{width:48px;height:48px}
+.weather-template.default.half .range{font-size:20px}
+.weather-template.default.half .low{font-size:17px}
+.weather-template[data-motion="Paused"] .weather-motion{animation-play-state:paused!important}
+.weather-template.default .weather-lightning{display:none}
+.weather-template.default .weather-cloud{pointer-events:none}
+
+/* Default motion from the owner-accepted frozen review. */
+.weather-template.default.rain .weather-cloud,.weather-template.default.thunderstorms .weather-cloud,.weather-template.default.snow .weather-cloud,.weather-template.default.haze .weather-cloud{display:none}
+.weather-template.default.rain .weather-scene,.weather-template.default.thunderstorms .weather-scene{background:linear-gradient(#15202e,#46586b)!important}
+.weather-template.default.snow .weather-scene{background:linear-gradient(#344151,#73818e)!important}
+.weather-template.default .storm-bank{position:absolute;inset:-6% -20% 20%;width:140%;height:86%;opacity:.95;animation:wt-bank-drift 27s ease-in-out infinite alternate;filter:drop-shadow(0 14px 18px #0005)}
+@keyframes wt-bank-drift{from{transform:translate(-2%,-1%)}to{transform:translate(3%,2%)}}
+.weather-template.default.rain .weather-rain,.weather-template.default.thunderstorms .weather-rain{inset:0;width:100%;height:100%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg stroke='%23d9edff' stroke-width='1.5' opacity='.7'%3E%3Cpath d='M20 0l-8 26M76 18l-7 22M110 63l-8 28M48 75l-7 22M12 104l-5 16'/%3E%3C/g%3E%3C/svg%3E");background-size:120px 120px;animation:wt-rain-fall .9s linear infinite!important;opacity:.65}
+.weather-template.default.rain .weather-rain svg,.weather-template.default.thunderstorms .weather-rain svg,.weather-template.default.snow .weather-snow svg{display:none}
+@keyframes wt-rain-fall{from{background-position:0 0}to{background-position:-120px 240px}}
+.weather-template.default.snow .weather-snow{inset:0;width:100%;height:100%;background-image:radial-gradient(circle at 12px 18px,#fff 2px,transparent 3px),radial-gradient(circle at 74px 90px,#fff9 1.3px,transparent 2px),radial-gradient(circle at 102px 43px,#fff 2.8px,transparent 4px);background-size:140px 140px;animation:wt-snow-fall 7s linear infinite!important;opacity:.85}
+@keyframes wt-snow-fall{from{background-position:0 0}to{background-position:140px 280px}}
+.weather-template.default.haze .weather-scene{background:linear-gradient(#938a7b,#c2ae8a)!important}
+.weather-template.default.haze .weather-fog{inset:-20% -30%;background:radial-gradient(ellipse at 25% 45%,#ead7aeaa,transparent 58%),linear-gradient(175deg,transparent 20%,#e1c89d99 45%,#bba884aa 60%,transparent 80%);filter:blur(12px);animation:weather-fog-drift 16s ease-in-out infinite;opacity:.95}
+.weather-template.default.thunderstorms .weather-lightning{display:none}
+.weather-template.default .storm-flash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:0;background:radial-gradient(ellipse at 65% 20%,#c8e5ffbb, #e2ecff55 60%,transparent);}
+.weather-template.default .storm-flash svg{width:100%;height:100%;filter:drop-shadow(0 0 8px #b2d9ff)}
+.weather-template.default .storm-flash.strike{animation:wt-storm-strike .8s ease-out forwards}
+@keyframes wt-storm-strike{0%{opacity:0}8%{opacity:.95}17%{opacity:.15}23%{opacity:.85}40%{opacity:.12}100%{opacity:0}}
+.weather-template.default .motion-paused .storm-flash{animation-play-state:paused!important}
+.weather-template[data-motion="Paused"] .storm-bank,.weather-template[data-motion="Paused"] .storm-flash{animation-play-state:paused!important}
+
+.weather-template.default.snow[data-night="true"] .weather-scene{background:linear-gradient(#152235,#2d435a)!important}
+
+/* Reserve actual room for notices and long names, including at half width. */
+.weather-template.default .current{top:74px}
+.weather-template.default.half .current{top:78px}
+.weather-template.full .location{max-width:650px}
+.weather-template.long-place .location{font-size:18px;letter-spacing:0}
+.weather-template.half.long-place .location{font-size:16px;max-width:260px}
+.weather-template .notice{bottom:140px}
+.weather-template.degraded .temp{font-size:100px}
+.weather-template.degraded.half .temp{font-size:90px}
+.weather-template.degraded .current svg{width:80px;height:80px}
+.weather-template.degraded .metrics{font-size:16px;line-height:1.4}
+.weather-template.default.degraded .reading{height:124px}
+.weather-template.default.half.degraded .reading{height:132px}
+.weather-template.default.degraded .current svg{width:124px;height:124px}
+.weather-template.b.half.degraded .current{height:214px}
+.weather-template.full.b .notice{left:36px;right:auto;width:495px;bottom:28px}
+
+/* Observation time occupies the footer below the forecast, never its notice area. */
+.weather-template .reading-time{position:absolute;left:26px;right:26px;bottom:2px;text-align:center;font:13px/18px Arial,sans-serif;color:inherit;text-shadow:0 1px 2px #0006}
+
+/* Austin local scenery uses live Weather content and the shared solar shading. */
+.weather-template.austin header,.weather-template.austin .current{text-shadow:0 2px 8px #041624cc}
+.weather-template.austin .veil{background:linear-gradient(90deg,#04162499,transparent 75%),linear-gradient(0deg,#041624c9,transparent 55%)}
+.weather-template.austin .forecast{background:#07182788;border:1px solid #ffffff40;border-radius:8px;padding:10px 14px}
+.weather-template.austin.half .forecast{padding:8px 6px}
+.weather-template.austin .backdrop{object-position:center}
+
+/* Observatory widget look (owner pick 2026-11-06, DECISIONS.md; targets
+   docs/design/assets/widget-explorations/u2-*.png). A theme layer over the
+   rules above for the six everyday widgets; their markup is unchanged.
+   Weather, photo and push keep their own looks. */
+:root{--obs-bg:#12263b;--obs-ink:#eff7ff;--obs-muted:#a4bdd1;--obs-accent:#80dce3;--obs-line:#2c465e;--obs-surface:#203d55;--obs-good:#94dfbd;--obs-warn:#f3c57c;--obs-crit:#ff9b8f;--ring-codex:var(--obs-accent);--ring-claude:var(--obs-warn)}
+.divider{background:var(--obs-line)}
+.widget:has(.clock,.sys-fill,.usage-card,.sessions-fill,.news-fill,.timer-fill){background:radial-gradient(ellipse at 95% 5%,#25476055,transparent 55%),var(--obs-bg);color:var(--obs-ink);font-family:"Helvetica Neue",Arial,sans-serif}
+.widget .w-inner.sys-fill,.widget .w-inner.timer-fill,.widget .w-inner.news-fill,.widget :is(.usage-card){font-family:inherit}
+/* Clock: light numerals, quiet date and kicker. */
+.widget :is(.clock-time){font-weight:300;letter-spacing:-.04em}
+.widget :is(.clock-seconds),.widget :is(.clock-ampm){color:var(--obs-muted);opacity:1;font-weight:400}
+.widget :is(.clock-date){color:var(--obs-muted);opacity:1;font-weight:400}
+.widget :is(.clock-label){color:var(--obs-accent);opacity:1}
+/* System health: open columns on hairlines instead of filled tiles. */
+.widget :is(.sys-tile){background:transparent;border-radius:0;border-bottom:1px solid var(--obs-line)}
+.widget :is(.sys-label){text-transform:none;letter-spacing:0;font-weight:400;color:var(--obs-muted);opacity:1}
+.widget :is(.sys-value){font-weight:400;letter-spacing:-.03em}
+.widget :is(.sys-bar){background:var(--obs-line)}
+.widget :is(.sys-bar-fill){background:var(--obs-accent)}
+.widget :is(.sys-context),.widget :is(.sys-page){color:var(--obs-muted);opacity:1}
+.widget .sys-tile[data-level="warn"] .sys-value{color:var(--obs-warn)}
+.widget .sys-tile[data-level="warn"] .sys-bar-fill{background:var(--obs-warn)}
+.widget .sys-tile[data-level="crit"] .sys-value{color:var(--obs-crit)}
+.widget .sys-tile[data-level="crit"] .sys-bar-fill{background:var(--obs-crit)}
+/* AI usage: hairline tracks, luminous values. */
+.widget :is(.usage-kicker){color:var(--obs-muted);opacity:1;letter-spacing:.08em}
+.widget :is(.usage-ring-track){stroke:var(--obs-line);stroke-width:5}
+.widget :is(.usage-ring-arc){stroke-width:5}
+.widget :is(.usage-ring-value){fill:var(--obs-ink);font-weight:400}
+.widget :is(.usage-ring-label){fill:var(--obs-muted)}
+/* Sessions: rows on hairlines, status as a pill. */
+.widget :is(.session-row){border-radius:0;border-bottom:1px solid var(--obs-line);background:transparent}
+.widget .session-row:last-child{border-bottom:0}
+.widget .session-row[data-status="waiting on input"]{background:#f3c57c1f;border-left-color:var(--obs-warn)}
+.widget :is(.session-harness){color:var(--obs-accent);opacity:1;font-weight:600}
+.widget :is(.session-name){font-weight:600}
+.widget :is(.session-status){border:0;border-radius:999px;background:var(--obs-surface);color:var(--obs-accent);text-transform:none;letter-spacing:0;font-weight:500;padding:6px 16px}
+.widget .session-row[data-status="waiting on input"] .session-status{color:var(--obs-warn);background:transparent;box-shadow:inset 0 0 0 1px var(--obs-warn)}
+.widget .session-row[data-status="done"] .session-status{color:var(--obs-good)}
+.widget .session-row[data-status="ended"] .session-status{color:var(--obs-muted)}
+.widget .w-inner[data-layout="half"] .session-sub,.widget .w-inner[data-layout="half"] .session-more{color:var(--obs-muted);text-transform:none;letter-spacing:0;font-weight:500}
+.widget .w-inner[data-layout="half"] .session-row[data-status="waiting on input"] .session-sub{color:var(--obs-warn)}
+/* News: accent source, lighter headline weight, muted body. */
+.widget :is(.news-src),.widget :is(.news-row-source){color:var(--obs-accent);opacity:1}
+.widget :is(.news-headline),.widget :is(.news-lead){font-weight:600;letter-spacing:-.02em}
+.widget :is(.news-summary),.widget :is(.news-meta),.widget :is(.news-next-item),.widget :is(.news-row-age),.widget :is(.news-ondeck-label){color:var(--obs-muted);opacity:1}
+.widget :is(.news-row){background:transparent;border-radius:0;border-bottom:1px solid var(--obs-line)}
+.widget :is(.news-masthead){border-bottom-color:var(--obs-line)}
+.widget .news-masthead::after{background:var(--obs-line)}
+.widget :is(.news-ondeck){border-top-color:var(--obs-line)}
+/* Timer: thin accent arc, light digits. */
+.widget :is(.timer-track){stroke:var(--obs-line);stroke-width:4}
+.widget :is(.timer-arc){stroke:var(--obs-accent);stroke-width:4}
+.widget .timer-fill[data-status="paused"] .timer-arc{stroke:var(--obs-warn)}
+.widget :is(.timer-digits){font-weight:400;letter-spacing:-.03em}
+.widget :is(.timer-label){font-weight:500}
+.widget :is(.timer-kicker),.widget :is(.timer-total),.widget :is(.timer-status),.widget :is(.timer-next){color:var(--obs-muted);opacity:1}
+.widget :is(.timer-done){border-color:var(--obs-good);background:#94dfbd14}
+.widget :is(.timer-done-title){color:var(--obs-good)}
+.widget .sys-grid:not([data-cols="1"],[data-cols="2"]) .sys-tile{border-bottom:0}

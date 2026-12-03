@@ -1,0 +1,3 @@
+- MIT.txt | 2026-11-02 | Original project MIT license text.
+- GPL-3.0-or-later.txt | 2026-11-02 | Adapted native transport GPLv3 text.
+- CC0-1.0.txt | 2026-11-02 | Official CC0 text for public sample photographs.

@@ -1,0 +1,53 @@
+<!-- Big number (U18): one headline value from a pushed dataset.
+     Push: {"source_id": "push:<dataset>", "kind": "update",
+            "payload": {"title": "...", "fields": {"value": 42, "note": "..."}}}
+     Reads fields[<Field setting>]; kicker is the Label setting, else the
+     pushed title, else the dataset name; the note line shows fields.note. -->
+<style>
+  .bn{box-sizing:border-box;width:100vw;height:100vh;padding:5vh 6vw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center}
+  .bn-kicker{max-width:100%;font-size:max(16px,min(30px,7vh));font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.6;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .bn-main{max-width:100%;display:flex;align-items:baseline;justify-content:center;gap:2vw;overflow:hidden;white-space:nowrap}
+  .bn-value{font-size:min(200px,40vh,24vw);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+  .bn-unit{font-size:max(16px,min(56px,11vh,7vw));font-weight:700;opacity:.7}
+  .bn-note{max-width:100%;font-size:max(16px,min(32px,7vh));opacity:.7;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .bn-empty{font-size:max(16px,min(26px,6vh));opacity:.7}
+</style>
+<div class="bn" id="bn"></div>
+<script>
+(function () {
+  var studio = JSON.parse(document.getElementById('studio-data').textContent);
+  var root = document.getElementById('bn');
+  function line(cls, text) {
+    var el = document.createElement('div');
+    el.className = cls;
+    el.textContent = text;
+    root.appendChild(el);
+    return el;
+  }
+  var settings = studio.settings || {};
+  var data = studio.data;
+  if (data === null || typeof data !== 'object') {
+    line('bn-empty', 'No data pushed to push:' + studio.dataset);
+    line('bn-empty', 'POST /events (see HANDOFF.md)');
+    return;
+  }
+  var fields = (data.fields && typeof data.fields === 'object') ? data.fields : {};
+  var kicker = settings.label || (typeof data.title === 'string' ? data.title : '') || studio.dataset;
+  line('bn-kicker', kicker);
+  var main = document.createElement('div');
+  main.className = 'bn-main';
+  root.appendChild(main);
+  var raw = fields[settings.field];
+  var value = document.createElement('span');
+  value.className = 'bn-value';
+  value.textContent = (typeof raw === 'number' || typeof raw === 'string') ? String(raw) : '—';
+  main.appendChild(value);
+  if (settings.unit) {
+    var unit = document.createElement('span');
+    unit.className = 'bn-unit';
+    unit.textContent = settings.unit;
+    main.appendChild(unit);
+  }
+  if (typeof fields.note === 'string' && fields.note) line('bn-note', fields.note);
+})();
+</script>

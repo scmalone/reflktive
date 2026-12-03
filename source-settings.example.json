@@ -1,0 +1,5 @@
+{
+  "weather": {"location": "0,0", "place": "Example location"},
+  "sports": {"enabled": false, "teams": []},
+  "usage": {"enabled": false, "executable": "quota-axi", "providers": ["codex", "claude"]}
+}

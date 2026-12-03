@@ -1,0 +1,5 @@
+{"source_id":"agent:claude-code:demo-1","kind":"session_start","at":1757900000.0,"payload":{"harness":"zcode","model":"GLM-5.3-Flash","session_name":"fixture demo"}}
+{"source_id":"agent:claude-code:demo-1","kind":"waiting","at":1757900090.0,"payload":{"harness":"zcode","model":"GLM-5.3-Flash","session_name":"fixture demo"}}
+{"source_id":"agent:claude-code:demo-1","kind":"resumed","at":1757900180.0,"payload":{"harness":"zcode","model":"GLM-5.3-Flash","session_name":"fixture demo"}}
+{"source_id":"agent:claude-code:demo-1","kind":"done","at":1757900300.0,"payload":{"harness":"zcode","model":"GLM-5.3-Flash","session_name":"fixture demo"}}
+{"source_id":"agent:claude-code:demo-1","kind":"session_stop","at":1757900400.0,"payload":{"harness":"zcode","model":"GLM-5.3-Flash","session_name":"fixture demo"}}

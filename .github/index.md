@@ -1,0 +1,3 @@
+- PULL_REQUEST_TEMPLATE.md | 2026-11-02 | Contribution summary and snapshot flow.
+- ISSUE_TEMPLATE/ | 2026-11-02 | Minimal synthetic bug-report form.
+- workflows/ | 2026-11-02 | Public no-panel checks.

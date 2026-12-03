@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "label": "Big number",
+  "settings": [
+    {"key": "field", "label": "Field", "type": "text", "default": "value", "max_length": 40},
+    {"key": "label", "label": "Label", "type": "text", "default": "", "max_length": 40},
+    {"key": "unit", "label": "Unit", "type": "text", "default": "", "max_length": 12}
+  ]
+}

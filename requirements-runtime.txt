@@ -1,0 +1,8 @@
+# Native Studio; versions match the validated runtime before TRCC retirement.
+fastapi==0.141.1
+uvicorn==0.52.4
+playwright==1.62.0
+psutil==7.2.2
+hidapi==0.15.0
+python-multipart==0.0.32
+websockets==17.1

@@ -1,0 +1,4 @@
+- configuration.md | 2026-11-02 | Source preferences and local data behavior.
+- architecture.md | 2026-11-02 | Editor, renderer, sources and HID helper.
+- how-it-was-built.md | 2026-11-02 | Concrete development examples and evidence limits.
+- images/ | 2026-12-01 | Open canvas in no-panel mode.

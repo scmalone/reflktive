@@ -1,0 +1,15 @@
+include requirements-runtime.txt requirements-test.txt
+recursive-include LICENSES *
+recursive-include studio/static *
+recursive-include studio/widget_templates *
+include studio/index.html
+include requirements-dev.txt
+include scripts/bootstrap-studio.sh scripts/preflight-studio.sh scripts/Reflktive.command
+include scripts/studioctl scripts/procargs.py
+include source-settings.example.json
+include docs/configuration.md
+recursive-include studio/sample-photos *
+include THIRD_PARTY_NOTICES.md CHANGELOG.md SECURITY.md CONTRIBUTING.md
+include docs/architecture.md docs/how-it-was-built.md
+recursive-include docs/images *.png *.gif *.md
+include constraints-release.txt

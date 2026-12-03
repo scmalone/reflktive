@@ -1,0 +1,3 @@
+{"source_id":"weather","kind":"update","at":1757900000.0,"payload":{"temp_c":18.4,"conditions":"overcast"}}
+{"source_id":"weather","kind":"update","at":1757900060.0,"payload":{"temp_c":18.6,"conditions":"overcast"}}
+{"source_id":"weather","kind":"error","at":1757900660.0,"payload":{"message":"upstream station unreachable"}}

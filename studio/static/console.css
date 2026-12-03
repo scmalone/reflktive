@@ -1,0 +1,552 @@
+/* U22 Console (variant A): the F Showcase 2 shell (docs/design/console-ui.md,
+   owner-accepted 2026-09-23). Light theme, one blue accent, quiet chrome,
+   dense by directive: one --gap token (14 px) between every top-level block,
+   the panel preview dominant, no zone without function. Workbench (variant
+   B) lives in workbench.css and is untouched by this pass. */
+
+.A{
+  --gap:14px; --page:#f5f5f7; --card:#ffffff; --accent:#0071e3; --accent-soft:#0071e314;
+  --fg:#1d1d1f; --muted:#86868b; --line:#e8e8ed; --amber:#c97a00; --danger:#d70015;
+  color-scheme:light;
+  min-height:100vh;background:var(--page);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.A .console{max-width:1400px;margin:0 auto;padding:var(--gap);display:flex;flex-direction:column;gap:var(--gap)}
+.A h2{font:700 11px -apple-system,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 6px}
+
+/* --- Toolbar (54 px): brand, layout control, connection pill, gear --- */
+
+.A .toolbar{height:54px;box-sizing:border-box;display:flex;align-items:center;gap:var(--gap);padding:0 16px;background:var(--card);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05);position:relative;z-index:20}
+.A .brand{font-size:15px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.A .layout-control{position:relative;display:flex;gap:6px;background:var(--page);border-radius:12px;padding:4px;margin:0 auto}
+.A .layout-thumb{position:relative}
+.A .scene-slot-switch{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 10px;border-radius:9px;cursor:pointer;color:var(--fg)}
+.A .scene-slot-switch:hover{background:#ffffffd9}
+.A .scene-slot-switch[aria-pressed="true"]{background:var(--card);box-shadow:0 0 0 1.5px var(--accent) inset;cursor:default}
+.A .scene-slot-switch:disabled{cursor:default}
+.A .thumb-diagram{width:46px;height:16px;display:flex;gap:2px;border-radius:3px}
+.A .thumb-diagram i{flex:1;border-radius:2px;background:var(--fg)}
+.A .thumb-diagram.saved i{background:var(--muted)}
+.A .thumb-diagram.left i:last-child,.A .thumb-diagram.right i:first-child{box-sizing:border-box;background:transparent;border:1px dashed #c7c7cc}
+.A .thumb-diagram.dashed{border:1.5px dashed #c7c7cc}
+.A .thumb-diagram.empty-diagram{border:1.5px dashed var(--accent)}
+.A .thumb-diagram.empty-diagram.saved{border-style:solid;border-color:var(--muted)}
+.A .pin-badge{position:absolute;top:-7px;right:-8px;background:var(--fg);color:#fff;font:800 8px -apple-system,sans-serif;letter-spacing:.08em;border-radius:4px;padding:2px 4px;pointer-events:none}
+.A .scene-slot-state{font:600 9px -apple-system,sans-serif;color:var(--muted);letter-spacing:.02em;white-space:nowrap}
+/* Hover affordances stack under their own thumb, no wider than the thumb,
+   so one thumb's menu can never overlap a neighbor's; they keep pointer
+   events while hidden (opacity only) so they stay clickable, and the
+   ::after bridge keeps human hover continuous across the gap. */
+.A .thumb-actions{position:absolute;top:calc(100% + 8px);left:0;right:0;display:flex;flex-direction:column;gap:3px;opacity:0;transition:opacity .12s;z-index:45}
+.A .layout-thumb::after{content:"";position:absolute;left:0;right:0;top:100%;height:12px}
+.A .layout-thumb:hover .thumb-actions,.A .layout-thumb:focus-within .thumb-actions,
+.A .thumb-actions:hover,.A .thumb-actions:focus-within{opacity:1}
+.A .thumb-actions button{all:unset;box-sizing:border-box;width:100%;text-align:center;border-radius:7px;padding:5px 4px;background:var(--fg);color:#fff;font:600 10px -apple-system,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.A .thumb-actions button:hover{background:#000}
+.A .scene-slot-prompt{position:absolute;top:calc(100% + 10px);left:0;z-index:50;width:330px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;background:var(--card);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.16);padding:12px;font:600 12px/1.4 -apple-system,sans-serif;color:var(--fg)}
+.A .scene-slot-prompt-buttons{display:flex;gap:6px}
+.A .scene-slot-prompt-buttons button{all:unset;box-sizing:border-box;flex:1;text-align:center;border-radius:8px;padding:7px 6px;background:var(--page);color:var(--fg);font:600 10.5px -apple-system,sans-serif;cursor:pointer;white-space:nowrap}
+.A .scene-slot-prompt-buttons button:hover{background:var(--accent);color:#fff}
+.A .toolbar-right{position:relative;display:flex;align-items:center;gap:10px;margin-left:auto}
+.A .connection-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--page);font:600 12px -apple-system,sans-serif;color:var(--fg);white-space:nowrap}
+.A .dot{width:8px;height:8px;border-radius:50%;flex:none}
+.A #settingsGear{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;cursor:pointer;font:600 12px -apple-system,sans-serif;color:var(--fg)}
+.A #settingsGear:hover{background:var(--page)}
+.A .settings-popover{position:absolute;top:calc(100% + 10px);right:0;width:300px;box-sizing:border-box;background:var(--card);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.16);padding:14px;z-index:55}
+.A #advancedOpen{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;border-radius:9px;padding:8px 0;box-shadow:0 0 0 1px var(--line) inset;font:600 12px -apple-system,sans-serif;color:var(--fg);cursor:pointer}
+.A #advancedOpen:hover{background:var(--page)}
+
+/* --- Main grid: canvas column + 332 px tune rail --- */
+
+.A .main-grid{display:grid;grid-template-columns:minmax(0,1fr) 332px;gap:var(--gap);align-items:start}
+.A .canvas-col{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+
+/* Canvas card: the panel preview (8:3) dominant in white, under-strip below. */
+
+.A .panel-card{background:var(--card);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05);overflow:hidden}
+.A .canvas-viewport{position:relative;aspect-ratio:8/3;background:#000}
+.A #preview{display:block;width:100%;height:100%;object-fit:contain}
+
+/* Canvas interaction: same geometry and semantics as before, light accents.
+   The occupied halves are click targets for tune-rail selection (U22) and
+   drag handles for move/remove; the dashed zones are drop targets. */
+
+.A .canvas-interaction{position:absolute;inset:0;z-index:2}
+.A .canvas-widget-hit,.A .canvas-drop-zone{position:absolute;box-sizing:border-box}
+.A .canvas-widget-hit{z-index:3;border:1.5px solid transparent;border-radius:10px;cursor:grab}
+.A .canvas-widget-hit:active{cursor:grabbing}
+.A .canvas-widget-hit.selected{border-color:transparent;box-shadow:inset 0 0 0 2.5px var(--accent),inset 0 0 0 999px var(--accent-soft)}
+.A .canvas-interaction.dragging .canvas-widget-hit{border-color:#0071e355}
+.A .canvas-drop-zone{z-index:2;display:flex;align-items:center;justify-content:center;border:1px dashed transparent;color:#fff;font:600 11px -apple-system,sans-serif;opacity:0;pointer-events:auto}
+.A .canvas-interaction.dragging .canvas-drop-zone{opacity:.25;background:#0071e318;border-color:var(--accent);pointer-events:auto}
+.A .canvas-interaction.dragging .canvas-drop-zone.active{opacity:.85;background:#0071e355;border:2px solid #4d9cff}
+.A .target-left{left:0;top:0;width:50%;height:100%}
+.A .target-right{right:0;top:0;width:50%;height:100%}
+.A .target-center{left:34%;top:0;width:32%;height:100%}
+.A .full-hit{inset:0}
+.A .slot-hit{top:0;width:50%;height:100%}
+.A .slot-0{left:0}
+.A .slot-1{right:0}
+.A .empty-interaction .target-center{left:0;width:100%;opacity:.65;pointer-events:auto;border-color:var(--accent)}
+/* The empty preview already says "Drop a widget here"; the zone's own label shows only mid-drag. */
+.A .empty-interaction:not(.dragging) .target-center{color:transparent}
+.A .split-interaction .target-left,.A .split-interaction .target-right{opacity:0}
+.A .split-interaction .target-center{left:36%;top:0;width:28%;height:100%;opacity:0}
+.A .split-interaction .target-center:not(.active){color:transparent}
+
+/* Banners over the canvas card: the pinned-override strip (U9) and the
+   agent-waiting strip (U13). */
+
+.A .canvas-banners{position:absolute;top:10px;left:10px;right:10px;z-index:5;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.A .canvas-banners > *{pointer-events:auto}
+.A .override-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:10px;padding:7px 7px 7px 12px;background:var(--card);box-shadow:0 8px 22px rgba(0,0,0,.22);font:600 12px/1.3 -apple-system,sans-serif;color:var(--fg)}
+.A .override-strip-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .override-strip button{all:unset;box-sizing:border-box;border-radius:7px;padding:6px 11px;background:var(--accent);color:#fff;font:700 11px -apple-system,sans-serif;cursor:pointer;white-space:nowrap}
+.A .override-strip button:hover{background:#0060c2}
+.A .interrupt-strip{display:flex;align-items:center;gap:8px;border-left:3px solid #ffb454;border-radius:10px;padding:7px 7px 7px 11px;background:var(--card);box-shadow:0 8px 22px rgba(0,0,0,.22);font:600 12px/1.35 -apple-system,sans-serif;color:var(--fg)}
+.A .interrupt-strip-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.A .interrupt-strip button{all:unset;box-sizing:border-box;flex:none;border-radius:7px;padding:6px 11px;background:#ffb454;color:#1d1d1f;font:700 11px -apple-system,sans-serif;cursor:pointer;white-space:nowrap}
+.A .interrupt-strip button:hover{background:#ffc36b}
+
+/* Under-strip: live layout title, the amber unsaved marker, Revert / Save. */
+
+.A .understrip{display:flex;align-items:center;gap:12px;padding:9px 14px;border-top:1px solid #f0f0f3}
+.A .under-title{font:600 12px -apple-system,sans-serif;color:var(--muted);white-space:nowrap}
+.A .draft-status{display:inline-flex;align-items:center;gap:6px;font:700 12px -apple-system,sans-serif;color:var(--muted)}
+.A .draft-status.dirty{color:var(--amber)}
+.A .draft-status.dirty::before{content:"";width:7px;height:7px;border-radius:50%;background:#ffb020}
+.A .under-actions{margin-left:auto;display:flex;gap:8px}
+.A .under-actions button{all:unset;box-sizing:border-box;border-radius:9px;padding:6px 14px;font:700 12px -apple-system,sans-serif;cursor:pointer}
+.A #saveScene{background:var(--accent);color:#fff}
+.A #saveScene:hover:not(:disabled){background:#0060c2}
+.A #saveScene:disabled{background:#b9d7f4;cursor:default}
+.A #discardScene{box-shadow:0 0 0 1px var(--line) inset;color:var(--fg)}
+.A #discardScene:hover:not(:disabled){background:var(--page)}
+.A #discardScene:disabled{color:#c7c7cc;box-shadow:0 0 0 1px #f0f0f3 inset;cursor:default}
+
+/* --- Widget strip: all ten kinds, flat 5-column grid, tap to place --- */
+
+.A .widget-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.A .strip-cell{position:relative;min-width:0}
+/* all:unset also clears the draggable user-drag; without it native drag never starts. */
+.A .palette-card{all:unset;-webkit-user-drag:element;box-sizing:border-box;width:100%;display:flex;flex-direction:column;gap:6px;border-radius:11px;padding:8px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 12px rgba(0,0,0,.04);cursor:grab;text-align:left;color:var(--fg)}
+.A .palette-card:hover,.A .palette-card:focus-visible{box-shadow:0 0 0 1.5px var(--accent),0 6px 16px rgba(0,0,0,.1)}
+.A .palette-card:active{cursor:grabbing}
+.A .palette-preview{display:flex;align-items:center;justify-content:center;aspect-ratio:8/3;border-radius:6px;overflow:hidden;background:#101418;color:#e7ecf3}
+.A .palette-name{font:600 11px -apple-system,sans-serif;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .thumb-clock{font:800 16px ui-monospace,monospace;letter-spacing:-.06em}
+.A .thumb-weather small,.A .thumb-usage small,.A .thumb-stream small,.A .thumb-plugin small{font-size:7px;opacity:.6}
+.A .thumb-weather{display:flex;flex-direction:column;gap:1px;font:10px -apple-system,sans-serif}
+.A .thumb-weather b{font-size:18px}
+.A .thumb-usage{display:flex;flex-direction:column;gap:3px;width:70%;font:9px -apple-system,sans-serif}
+.A .thumb-usage b{font-size:16px}
+.A .thumb-usage span{height:3px;border-radius:3px;background:linear-gradient(90deg,#5b8cff 42%,#303846 42%)}
+.A .thumb-photo{width:100%;height:100%;background:linear-gradient(135deg,#6686a9,#162333 55%,#10151d)}
+.A .thumb-video{font-size:16px;color:#5b8cff}
+.A .thumb-stream{display:flex;flex-direction:column;gap:3px;color:#ff7b72;font:10px -apple-system,sans-serif}
+.A .thumb-stream b{font-size:8px;letter-spacing:.1em}
+.A .thumb-plugin{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:18px;color:#d2a8ff}
+.A .thumb-generic{font:9px -apple-system,sans-serif}
+/* The placement popover sits on its own card, never over a neighbor. */
+.A .placement-popover{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;gap:4px;background:var(--card);border-radius:11px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:5px;z-index:45}
+.A .placement-popover button{all:unset;box-sizing:border-box;border-radius:8px;padding:7px 12px;font:600 11px -apple-system,sans-serif;cursor:pointer;color:var(--fg);white-space:nowrap}
+.A .placement-popover button:hover{background:var(--accent);color:#fff}
+
+/* --- Tune rail (332 px): the selected half's card --- */
+
+.A .tune-rail{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.A .tune-card{background:var(--card);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05);padding:14px}
+.A .alerts-card h2{margin-top:0}
+.A .tune-header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.A .tune-widget{font:700 14px -apple-system,sans-serif;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.A .tune-side{font:600 11px -apple-system,sans-serif;color:var(--muted);white-space:nowrap}
+.A .tune-empty{color:var(--muted);font:400 12px/1.5 -apple-system,sans-serif}
+
+/* Fields (shared with the popover and pocket) */
+
+.A .field{margin:10px 0;font-size:12px}
+.A .field label{display:block;color:var(--muted);margin-bottom:4px;font:600 11px -apple-system,sans-serif}
+.A select,.A input[type=range]{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:6px 8px;font:inherit}
+.A .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.A .seg button{all:unset;flex:1;text-align:center;padding:6px 0;font:600 10.5px -apple-system,sans-serif;cursor:pointer;color:var(--muted)}
+.A .seg button.active,.A .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.A .align-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:132px}
+.A .align-pad button{all:unset;aspect-ratio:1;border:1px solid var(--line);border-radius:7px;background:var(--card);cursor:pointer;position:relative;color:var(--fg)}
+.A .align-pad button::after{content:"";position:absolute;inset:34%;border-radius:50%;background:currentColor;opacity:.4}
+.A .align-pad button:hover{border-color:var(--accent)}
+.A .align-pad button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.A .align-pad button[aria-pressed="true"]::after{background:#fff;opacity:1}
+.A .align-pad button:disabled{cursor:default;opacity:.35}
+.A .align-note{color:var(--muted);font:400 11px/1.4 -apple-system,sans-serif;margin-top:6px}
+.A .settings-form .setting-field{margin:10px 0 0}
+.A .settings-form input[type=text],.A .settings-form input[type=number]{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:6px 8px;font:inherit}
+.A .settings-form input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;margin:2px 0}
+.A .setting-error{color:var(--danger);font:400 11px/1.4 -apple-system,sans-serif;margin-top:4px}
+.A .settings-unavailable{color:var(--muted);font:400 11px/1.4 -apple-system,sans-serif;margin-top:6px}
+.A .remove-widget{all:unset;box-sizing:border-box;width:100%;text-align:center;border-radius:9px;padding:7px 0;box-shadow:0 0 0 1px #ffd7d7 inset;color:var(--danger);font:700 12px -apple-system,sans-serif;cursor:pointer}
+.A .remove-widget:hover{background:#fff2f2}
+.A #videoChosen{color:var(--muted)}
+.A .video-buttons{display:flex;gap:8px}
+.A .video-buttons button{all:unset;box-sizing:border-box;flex:1;text-align:center;border-radius:9px;padding:7px 0;font:700 12px -apple-system,sans-serif;cursor:pointer}
+.A #startVideo{background:var(--accent);color:#fff}
+.A #startVideo:disabled{background:#b9d7f4;cursor:default}
+.A #stopVideo{box-shadow:0 0 0 1px var(--line) inset;color:var(--fg)}
+.A #stopVideo:disabled{color:#c7c7cc;box-shadow:0 0 0 1px #f0f0f3 inset;cursor:default}
+.A #videoStatus{color:var(--muted)}
+/* U23 timer controls: the Play/Stop shape, Start as the accent button. */
+.A .timer-buttons{display:flex;gap:8px}
+.A .timer-buttons button{all:unset;box-sizing:border-box;flex:1;text-align:center;border-radius:9px;padding:7px 0;font:700 12px -apple-system,sans-serif;cursor:pointer;box-shadow:0 0 0 1px var(--line) inset;color:var(--fg)}
+.A .timer-buttons #timerStart{background:var(--accent);color:#fff;box-shadow:none}
+.A .timer-buttons #timerStart:disabled{background:#b9d7f4}
+.A .timer-buttons button:disabled{color:#c7c7cc;box-shadow:0 0 0 1px #f0f0f3 inset;cursor:default}
+
+/* Alert switches (gear popover) and the automation/why boxes (pocket) */
+
+.A .alert-box{padding:2px 0}
+.A .alert-toggle{display:flex;align-items:center;gap:8px;padding:5px 0;font:400 12px/1.4 -apple-system,sans-serif;color:var(--fg);cursor:pointer}
+.A .alert-toggle input{accent-color:var(--accent);width:14px;height:14px;margin:0;flex:none}
+.A .automation-box,.A .why-box{border:1px solid #f0f0f3;border-radius:10px;padding:10px;margin-top:6px;background:#fafafa}
+.A .automation-rule{font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .automation-warning{display:flex;gap:6px;align-items:baseline;margin-top:8px;color:var(--muted);font:400 11px/1.45 -apple-system,sans-serif}
+.A .warning-mark{color:var(--amber);font-weight:700;flex:none}
+.A .automation-copy{color:var(--muted);font:400 11px/1.45 -apple-system,sans-serif}
+.A .why-box h2,.A .settings-popover h2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.A #refreshWhy{all:unset;box-sizing:border-box;border-radius:6px;padding:3px 8px;box-shadow:0 0 0 1px var(--line) inset;font:600 10px -apple-system,sans-serif;color:var(--fg);cursor:pointer}
+.A #refreshWhy:hover{background:var(--page)}
+
+/* Advanced pocket: a right slide-over pane, light style. */
+
+.A .advanced-pocket{position:fixed;top:0;right:0;bottom:0;width:min(440px,94vw);box-sizing:border-box;background:var(--card);border-radius:14px 0 0 14px;box-shadow:-16px 0 48px rgba(0,0,0,.2);z-index:70;padding:16px 18px;overflow:auto}
+.A .advanced-pocket[hidden]{display:none}
+.A .pocket-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
+.A .pocket-head strong{font:700 15px -apple-system,sans-serif}
+.A #advancedClose{all:unset;box-sizing:border-box;border-radius:8px;padding:6px 11px;box-shadow:0 0 0 1px var(--line) inset;font:600 11px -apple-system,sans-serif;color:var(--fg);cursor:pointer}
+.A #advancedClose:hover{background:var(--page)}
+
+/* U22: the floating variant-switch bar is Workbench reference chrome; the
+   Console variant hides it (scoped to variant A via :has on the shell). */
+body:has(#app .A) #variant-switch{display:none}
+
+/* --- S05a: scene rail truth, Edit/Live modes, runtime truth bar ----------
+   Only what the new truth needs: the saved-composition thumbnail and its
+   badges inside the existing toolbar thumbs, the Edit/Live switch and its
+   one-line note, and the truth bar under the main grid. The Warm Gallery
+   layout and palette stay S05b's. */
+
+.A .rail-shell{margin:0 auto}
+.A .rail-shell .layout-control{margin:0}
+.A .scene-slot-switch{gap:1px;padding:3px 6px}
+.A .scene-thumb-row{display:flex;align-items:center;gap:4px;width:100%}
+.A .scene-thumb{display:flex;align-items:center;justify-content:center;width:46px;height:17px;border-radius:3px;overflow:hidden;background:var(--page);flex:none}
+.A .scene-thumb-img{display:block;width:46px;height:17px;object-fit:cover}
+.A .scene-thumb-pending,.A .scene-thumb-unavailable{font:600 6.5px/1.1 -apple-system,sans-serif;text-align:center;padding:0 1px;color:var(--muted)}
+.A .scene-thumb-unavailable{color:var(--amber)}
+.A .scene-badges{display:flex;flex-wrap:wrap;align-items:flex-start;gap:1px;max-width:104px;min-height:0}
+.A .scene-badge{font:800 6.5px/1.1 -apple-system,sans-serif;letter-spacing:.02em;border-radius:3px;padding:1px 3px;white-space:nowrap;background:var(--page);color:var(--muted)}
+.A .scene-badge.selected{background:var(--accent);color:#fff}
+.A .scene-badge.draft{background:#ffe9c7;color:var(--amber)}
+.A .scene-badge.on-display{background:var(--fg);color:#fff}
+.A .scene-badge.underlying{background:#ffb454;color:#1d1d1f}
+.A .scene-badge.fallback{background:transparent;box-shadow:0 0 0 1px #c7c7cc inset}
+.A .scene-slot-label{display:flex;align-items:baseline;gap:3px;min-width:0;white-space:nowrap}
+.A .scene-slot-name{font:700 10px -apple-system,sans-serif;color:var(--fg)}
+.A .scene-slot-state{font:600 8px -apple-system,sans-serif;color:var(--muted)}
+.A .thumb-actions .scene-thumb-retry{background:var(--amber)}
+
+.A .mode-switch{display:flex;gap:2px;padding:3px;border-radius:9px;background:var(--page);flex:none}
+.A .mode-switch button{all:unset;box-sizing:border-box;border-radius:7px;padding:4px 10px;font:700 11px -apple-system,sans-serif;color:var(--muted);cursor:pointer}
+.A .mode-switch button:hover{color:var(--fg)}
+.A .mode-switch button[aria-pressed="true"]{background:var(--card);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.A .mode-note{display:flex;align-items:baseline;gap:8px;padding:0 4px;font:600 11px -apple-system,sans-serif;color:var(--muted)}
+.A .mode-label{font:800 10px -apple-system,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--fg);white-space:nowrap}
+.A .mode-note[data-mode="live"] .mode-label{color:var(--accent)}
+.A .mode-detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.A .truth-bar{display:flex;align-items:center;gap:16px;padding:8px 16px;border-radius:12px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.05);font:600 11px -apple-system,sans-serif;color:var(--muted)}
+.A .truth-display strong{margin-right:4px;color:var(--fg)}
+.A .truth-scene{color:var(--fg)}
+.A .truth-device{display:inline-flex;align-items:center;gap:6px}
+.A .truth-bar[data-delivery="error"] .truth-device{color:var(--danger)}
+.A .truth-frame{margin-left:auto;white-space:nowrap}
+.A .truth-bar[data-delivery="connected"] .truth-frame{color:var(--fg)}
+.A .truth-bar[data-delivery="stale"] .truth-frame{color:#c97a00}
+.A #truthWhy{all:unset;box-sizing:border-box;border-radius:7px;padding:4px 9px;box-shadow:0 0 0 1px var(--line) inset;font:700 10.5px -apple-system,sans-serif;color:var(--fg);cursor:pointer;white-space:nowrap}
+.A #truthWhy:hover{background:var(--page)}
+
+.A .timer-unsaved{margin-top:6px;font:400 11px/1.4 -apple-system,sans-serif;color:var(--muted)}
+
+/* --- S05b: Warm Gallery shell ---------------------------------------------
+   Layout and styling only (docs/design/studio-overhaul-board.html, accepted
+   2026-10-19): a 54 px toolbar, the four-space navigation rail, the scene
+   rail, a display-dominant stage, the inspector and the truth bar. It sits
+   last so it overrides the earlier Console look; no markup it styles carries
+   new behavior. At a narrow desktop width the inspector becomes a drawer
+   before the display is shrunk. */
+
+.A{
+  --page:#eeeae3; --shell:#f8f7f3; --card:#fffefb; --fg:#202b34; --muted:#5f6a72;
+  --line:#dcdedc; --accent:#246dd4; --accent-soft:#246dd41a; --amber:#8f6208; --danger:#c4001a;
+  --rail-w:200px; --insp-w:290px; --nav-w:80px;
+  background:var(--shell);
+}
+.A :is(button,select,input,[tabindex],#settingsGear,#advancedOpen,#advancedClose,#truthWhy,#saveScene,#discardScene,#refreshWhy,#inspectorToggle,#startVideo,#stopVideo):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.A .console{
+  max-width:none;margin:0;padding:0;gap:0;height:100vh;overflow:hidden;
+  display:grid;grid-template-columns:var(--nav-w) var(--rail-w) minmax(0,1fr) var(--insp-w);
+  grid-template-rows:54px minmax(0,1fr) auto;background:var(--shell);
+}
+.A .toolbar{grid-column:1/-1;grid-row:1;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line);background:#fbfaf7;padding:0 23px}
+.A .brand{display:flex;align-items:center;gap:12px}
+.A .brand strong{font-size:17px;font-weight:680;letter-spacing:-.025em}
+.A .brand small{color:var(--muted);font-size:12px;font-weight:500}
+.A .brand-mark{width:28px;height:28px;border-radius:8px;background:#1b313d;color:#f6f1e7;display:grid;place-items:center;font-weight:750;letter-spacing:-.08em;font-size:14px}
+.A .connection-pill{background:transparent;padding:6px 0;font-size:12px;color:#40515e}
+
+/* Navigation rail: Studio is the only live space; the others are plain text. */
+.A .space-nav{grid-column:1;grid-row:2;border-right:1px solid var(--line);background:#f1f1ed;padding:14px 8px}
+.A .space-nav ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.A .space{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;border-radius:9px;color:#56626b;font:500 12px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center}
+.A .space svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.A .space.active{color:#1e5dab;background:#e5edf8;font-weight:650}
+.A .space.planned{cursor:default}
+.A .space-state{font-size:10px;color:#6a757d;letter-spacing:.02em}
+
+/* Scene rail: vertical, a real thumbnail per slot. */
+.A .scenes{grid-column:2;grid-row:2;border-right:1px solid var(--line);background:#f6f6f2;padding:20px 13px;min-width:0;overflow-y:auto}
+.A .rail-head{display:flex;align-items:center;justify-content:space-between;padding:0 5px;margin-bottom:12px}
+.A .rail-head h2{margin:0;font:650 13px -apple-system,sans-serif;text-transform:none;letter-spacing:0;color:var(--fg)}
+.A .rail-head span{font-size:11px;color:var(--muted)}
+.A .rail-shell{margin:0}
+.A .rail-shell .layout-control{display:flex;flex-direction:column;gap:6px;background:transparent;padding:0;border-radius:0}
+.A .layout-thumb{position:relative}
+.A .layout-thumb::after{content:none}
+.A .scene-slot-switch{display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;box-sizing:border-box;padding:7px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--fg);text-align:left;cursor:pointer}
+.A .scene-slot-switch:hover:not(:disabled){background:#ffffffb0}
+.A .scene-slot-switch[aria-pressed="true"]{background:#f0f6ff;border-color:#6aa4ee;box-shadow:0 0 0 1px #6aa4ee40;cursor:default}
+.A .scene-thumb-row{display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%}
+.A .scene-thumb{display:flex;align-items:center;justify-content:center;width:100%;height:auto;aspect-ratio:8/3;border-radius:5px;background:#111a23;border:1px solid #1d2932;box-sizing:border-box}
+.A .scene-thumb-img{width:100%;height:100%;object-fit:cover}
+.A .scene-thumb-pending,.A .scene-thumb-unavailable{font-size:11px;padding:0 4px;color:#9fb0ba}
+.A .scene-thumb-unavailable{color:#f0b960}
+.A .scene-thumb[data-thumb-state="empty"]{background:transparent;border:1px dashed #b9c0c3}
+.A .scene-thumb .thumb-diagram.dashed{border:0;width:auto}
+.A .scene-slot-label{display:flex;align-items:baseline;justify-content:space-between;gap:6px;width:100%}
+.A .scene-slot-name{font-size:13px;font-weight:620}
+.A .scene-slot-state{font-size:11px;color:var(--muted)}
+.A .scene-badges{display:flex;flex-wrap:wrap;gap:3px;max-width:none}
+.A .scene-badge{font:650 10px/1.3 -apple-system,sans-serif;letter-spacing:0;padding:1px 5px;border-radius:4px}
+.A .scene-badge.draft{color:#7a5300}
+.A .pin-badge{top:4px;right:6px}
+.A .thumb-actions{position:static;opacity:1;flex-direction:row;gap:5px;margin:3px 2px 6px;z-index:auto}
+.A .thumb-actions button{width:auto;flex:1;padding:4px 6px;border-radius:6px;background:#fff;color:#2b4b69;box-shadow:0 0 0 1px #cbd7e2 inset;font:600 11px -apple-system,sans-serif}
+.A .thumb-actions button:hover{background:#eaf2ff}
+.A .thumb-actions .scene-thumb-retry{background:#fff3da;color:#7a5300}
+.A .scene-slot-prompt{position:static;width:auto;margin-top:8px;font-size:12px;box-shadow:0 0 0 1px var(--line) inset}
+.A .scene-slot-prompt-buttons{flex-direction:column}
+
+/* Stage: display-dominant. The viewport keeps its exact 8:3 content box. */
+.A .main-grid{display:contents}
+.A .canvas-col{grid-column:3;grid-row:2;padding:22px clamp(20px,3vw,48px);gap:12px;min-width:0;overflow-y:auto}
+body:has(#app .A){margin:0}
+.A .understrip{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:0;border:0}
+.A .scene-title{margin:0 0 3px;font:700 20px/1.1 -apple-system,sans-serif;letter-spacing:-.035em;text-transform:none;color:var(--fg)}
+.A .scene-meta{display:flex;align-items:baseline;gap:10px;font-size:12px;color:var(--muted)}
+.A .draft-status{font-size:12px}
+.A .draft-status.dirty{color:var(--amber)}
+.A .under-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.A .mode-switch{background:#e9eae7;border-radius:8px;margin-right:5px}
+.A .mode-switch button{padding:5px 11px;font-size:12px;border-radius:6px}
+.A .under-actions button:not(.mode-switch button){border-radius:7px;padding:7px 12px;font-size:12px}
+.A #discardScene{background:#fff;box-shadow:0 0 0 1px #cdd3d5 inset}
+.A #saveScene:disabled{background:#e6e9e9;color:#79848a}
+.A #discardScene:disabled{color:#79848a;background:#f7f8f6}
+.A #inspectorToggle{all:unset;display:none;box-sizing:border-box;border-radius:7px;padding:7px 12px;font:600 12px -apple-system,sans-serif;color:var(--fg);background:#fff;box-shadow:0 0 0 1px #cdd3d5 inset;cursor:pointer}
+.A .mode-note{padding:0;font-size:12px;min-height:20px;color:var(--muted)}
+.A .mode-label{font-size:11px}
+.A .panel-card{background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+.A .canvas-viewport{border:8px solid #0c141b;border-radius:12px;overflow:hidden;box-shadow:0 15px 32px #25384827,0 0 0 1px #89949b;background:#0c151d}
+.A .canvas-banners{top:8px;left:8px;right:8px}
+.A .widget-strip{display:flex;align-items:center;gap:12px}
+.A .palette-card{border-radius:8px;padding:6px;box-shadow:0 0 0 1px var(--line)}
+.A .palette-name{font-size:12px}
+
+/* Inspector: a flat column, sections not nested cards. */
+.A .tune-rail{grid-column:4;grid-row:2;border-left:1px solid var(--line);background:#fafaf7;padding:20px 19px;gap:0;overflow-y:auto;min-width:0}
+.A .tune-card{background:transparent;box-shadow:none;border-radius:0;padding:14px 0;border-top:1px solid #e2e4e2}
+.A .tune-card:first-child{border-top:0;padding-top:0}
+.A .tune-widget{font-size:16px;letter-spacing:-.025em}
+.A .tune-side{font-size:12px}
+.A .field label{font-size:12px}
+.A .automation-box,.A .why-box{background:#fffefb}
+
+/* Truth bar: full width, always visible. */
+.A .truth-bar{grid-column:1/-1;grid-row:3;border-radius:0;box-shadow:none;border-top:1px solid var(--line);background:#fcfcfa;min-height:56px;padding:8px 22px;gap:8px 22px;flex-wrap:wrap;font-size:12px}
+.A .truth-display strong{font-weight:650}
+.A #truthWhy{font-size:12px;color:#2466b8;box-shadow:0 0 0 1px #c7d8ee inset}
+
+.A .drawer-scrim{display:none}
+
+/* Narrow desktop: the inspector leaves the grid and becomes a drawer, so the
+   display keeps its width. The scene rail narrows but stays. */
+@media (max-width:1180px){
+  .A{--rail-w:172px;--nav-w:72px}
+  .A .console{grid-template-columns:var(--nav-w) var(--rail-w) minmax(0,1fr)}
+  .A .canvas-col{padding:18px 20px}
+  .A .tune-rail{position:fixed;top:54px;right:0;bottom:0;width:min(340px,88vw);z-index:60;box-shadow:-16px 0 45px #1d33452a;transform:translateX(100%);visibility:hidden;transition:transform .16s,visibility 0s .16s}
+  .A .console[data-inspector="open"] .tune-rail{transform:none;visibility:visible;transition:transform .16s}
+  .A .console[data-inspector="open"] .drawer-scrim{display:block;position:fixed;inset:54px 0 0 0;z-index:55;background:#1d334526}
+  .A #inspectorToggle{display:inline-flex}
+  .A .brand small{display:none}
+}
+/* S06: while a widget card is dragged the drawer and its scrim step aside, so
+   every drop zone stays reachable at narrow widths. */
+@media (max-width:1180px){
+  .A .console.is-dragging .tune-rail{pointer-events:none;opacity:.35}
+  .A .console.is-dragging .drawer-scrim{pointer-events:none;background:transparent}
+}
+@media (prefers-reduced-motion:reduce){.A .tune-rail{transition:none}}
+
+/* --- S06: Add Widget browser, scene/region inspector, source row ---------
+   The browser takes the inspector column so the display stays visible as a
+   drag target. Cards keep the palette-card/palette-name classes. */
+
+.A #addWidgetOpen{all:unset;box-sizing:border-box;border-radius:8px;padding:8px 16px;background:var(--accent);color:#fff;font:700 13px -apple-system,sans-serif;cursor:pointer}
+.A #addWidgetOpen:hover{filter:brightness(1.08)}
+.A #addWidgetOpen:focus-visible,.A #widgetSearch:focus-visible,.A .inspector-scope button:focus-visible,.A .tune-actions button:focus-visible,.A .placement-popover button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.A .strip-hint{color:var(--muted);font-size:12px}
+.A .widget-browser{display:flex;flex-direction:column;gap:10px;min-width:0}
+.A .browser-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.A .browser-head strong{font:700 16px -apple-system,sans-serif;letter-spacing:-.02em}
+.A #widgetBrowserClose{all:unset;box-sizing:border-box;border-radius:7px;padding:5px 11px;box-shadow:0 0 0 1px var(--line) inset;font:600 11px -apple-system,sans-serif;cursor:pointer}
+.A #widgetBrowserClose:hover{background:var(--page)}
+.A .browser-intro,.A .browser-note,.A .browser-empty{color:var(--muted);font:400 12px/1.45 -apple-system,sans-serif}
+.A .browser-note{color:var(--amber)}
+.A #widgetSearch{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;background:var(--card);color:var(--fg)}
+.A .browser-results{display:flex;flex-direction:column;gap:6px}
+.A .browser-group h3{margin:10px 0 6px;font:700 11px -apple-system,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.A .browser-grid{display:grid;grid-template-columns:1fr;gap:8px}
+.A .browser-grid .palette-card{gap:4px;padding:8px}
+.A .palette-purpose{font:400 11.5px/1.35 -apple-system,sans-serif;color:var(--fg);overflow-wrap:anywhere}
+.A .palette-needs{font:400 11px/1.35 -apple-system,sans-serif;color:var(--muted);overflow-wrap:anywhere}
+.A .palette-availability{font:600 10px -apple-system,sans-serif;color:#1a7f37}
+.A .browser-grid .palette-name{white-space:normal;overflow-wrap:anywhere}
+.A .palette-preview{position:relative}
+.A .palette-preview::after{content:"Sample";position:absolute;right:4px;bottom:3px;font:600 8px -apple-system,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#e7ecf3;opacity:.55}
+.A #browserPlacement{position:sticky;top:0;z-index:5}
+.A .placement-popover{position:static;transform:none;flex-direction:column;gap:6px;padding:10px;box-shadow:0 0 0 1.5px var(--accent) inset,0 8px 22px rgba(0,0,0,.12)}
+.A .placement-title{font:700 12px -apple-system,sans-serif;overflow-wrap:anywhere}
+.A .placement-buttons{display:flex;flex-wrap:wrap;gap:4px}
+.A .placement-popover button[data-suggested="true"]{box-shadow:0 0 0 1px var(--accent) inset}
+.A .inspector-scope{flex:none;margin-bottom:12px}
+.A .tune-widget{overflow-wrap:anywhere;min-width:0}
+.A .tune-header{gap:8px}
+.A .tune-actions{margin:8px 0 2px}
+.A .tune-actions button{all:unset;box-sizing:border-box;border-radius:8px;padding:6px 12px;box-shadow:0 0 0 1px var(--line) inset;font:600 12px -apple-system,sans-serif;cursor:pointer}
+.A .tune-actions button:hover{background:var(--page)}
+.A .source-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:8px 0;font:400 12px/1.4 -apple-system,sans-serif;color:var(--muted)}
+.A .source-label{font-weight:700;color:var(--fg)}
+.A .source-state{margin-left:auto;font-weight:600;color:var(--fg)}
+.A .source-row[data-source-state="Unavailable"] .source-state,.A .source-row[data-source-state="Error"] .source-state,.A .source-row[data-source-state="Stale"] .source-state{color:var(--amber)}
+.A .scene-facts{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:10px 0;font:400 12px/1.4 -apple-system,sans-serif}
+.A .scene-facts dt{color:var(--muted);font-weight:600}
+.A .scene-facts dd{margin:0;overflow-wrap:anywhere}
+.A .scene-regions{margin:6px 0;padding-left:18px;font:400 12px/1.5 -apple-system,sans-serif}
+.A .tune-empty{color:var(--muted);font:400 12px/1.45 -apple-system,sans-serif;margin-top:8px}
+/* Drop-target labels: only while a palette card is dragged (not a region move). */
+.A .console.is-dragging .canvas-interaction.dragging .canvas-drop-zone.active::after{content:attr(data-label);position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:3px 9px;border-radius:999px;background:#0b1620;color:#fff;font:700 11px -apple-system,sans-serif;white-space:nowrap}
+.A .canvas-drop-zone{position:absolute}
+.A .canvas-widget-hit.selected{box-shadow:inset 0 0 0 2.5px var(--accent)}
+
+/* S07: Behavior space and Why drawer. */
+.A .space-btn{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:58px;border-radius:9px;cursor:pointer;text-align:center}
+.A .space-btn:hover{background:#e9e9e4}
+.A .space.active .space-btn:hover{background:transparent}
+.A .space-btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.A .behavior-view{grid-column:2/-1;grid-row:2;min-width:0;overflow-y:auto;padding:26px 32px 40px}
+.A .behavior-inner{max-width:760px;font:400 13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--fg)}
+.A .behavior-inner h1{margin:0 0 4px;font:680 22px -apple-system,sans-serif;letter-spacing:-.02em}
+.A .behavior-inner h2{margin:26px 0 10px;font:650 13px -apple-system,sans-serif;text-transform:none;letter-spacing:0}
+.A .behavior-lede{margin:0;color:var(--muted)}
+.A .behavior-note{margin:8px 0 0;color:var(--muted);font-size:12px}
+.A .behavior-warning{margin:8px 0 0;color:var(--amber);font-size:12px}
+.A .ladder,.A .rule-list,.A .why-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.A .ladder-step,.A .rule-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.A .ladder-step[data-status="winning"],.A .rule-row[data-status="winning"]{border-color:#6aa4ee;background:#f0f6ff}
+.A .ladder-step[data-status="inactive"],.A .ladder-step[data-status="moot"]{color:var(--muted)}
+.A .ladder-num,.A .rule-order{flex:none;width:22px;height:22px;border-radius:50%;background:#e5edf8;color:#1e5dab;display:grid;place-items:center;font-weight:650;font-size:12px}
+.A .ladder-body{flex:1;min-width:0;display:flex;flex-direction:column}
+.A .ladder-body span,.A .ladder-body em{font-size:12px;color:var(--muted);font-style:normal}
+.A .ladder-status,.A .rule-status{flex:none;font-size:11px;font-weight:650;color:var(--muted)}
+.A [data-status="winning"] .ladder-status,.A [data-status="winning"] .rule-status{color:#1e5dab}
+.A .rule-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.A .rule-row.is-focus{box-shadow:0 0 0 2px var(--accent)}
+.A .override-state{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #6aa4ee;border-radius:10px;background:#f0f6ff}
+.A .override-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.A .behavior-inner button,.A .why-drawer button{font:600 12px -apple-system,sans-serif;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+.A .behavior-inner select{font:500 13px -apple-system,sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);margin-top:6px}
+.A .why-drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,94vw);box-sizing:border-box;background:var(--card);border-radius:14px 0 0 14px;box-shadow:-16px 0 48px rgba(0,0,0,.2);z-index:75;padding:16px 18px;overflow:auto;font:400 13px/1.5 -apple-system,sans-serif;color:var(--fg)}
+.A .why-drawer .pocket-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.A .why-drawer h3{margin:18px 0 8px;font:650 12px -apple-system,sans-serif}
+.A .why-lines{margin:0;display:flex;flex-direction:column;gap:10px}
+.A .why-line dt{font-size:11px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.A .why-line dd{margin:2px 0 0;overflow-wrap:anywhere}
+.A .why-steps li{display:flex;gap:8px;justify-content:space-between;font-size:12px}
+.A .why-steps li[data-status="winning"]{color:#1e5dab}
+.A .why-steps li[data-status="inactive"],.A .why-steps li[data-status="moot"]{color:var(--muted)}
+.A .why-regions{margin:0;padding-left:18px;font-size:12px}
+
+/* S08: Sources space. Reuses the Behavior view frame. */
+.A .source-list,.A .source-consumers,.A .source-dynamic{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.A .source-card{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.A .source-card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.A .source-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.A .source-card-head h3{margin:0;font:650 14px -apple-system,sans-serif;overflow-wrap:anywhere}
+.A .source-state-label{flex:none;font-size:11px;font-weight:650;color:var(--muted)}
+.A .source-card[data-source-state="active"] .source-state-label{color:#1e7a46}
+.A .source-card[data-source-state="error"] .source-state-label,.A .source-card[data-source-state="stale"] .source-state-label,.A .source-card[data-source-state="unavailable"] .source-state-label,.A .source-card[data-source-state="missing"] .source-state-label{color:var(--amber)}
+.A .source-meta{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:2px}
+.A .source-reason{margin:8px 0 0;font-size:12px;overflow-wrap:anywhere}
+.A .source-consumers{margin-top:8px;font-size:12px;color:var(--muted)}
+.A .source-card details{margin-top:8px;font-size:12px}
+.A .source-card summary{cursor:pointer;color:var(--muted)}
+.A .source-fields{margin:6px 0 0;overflow-wrap:anywhere}
+.A .source-dynamic{font-size:12px}
+.A .source-link{margin-left:8px;font:600 12px -apple-system,sans-serif;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+.A .system-stages{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.A .system-stage{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;display:grid;grid-template-columns:1fr auto;gap:2px 12px}
+.A .system-stage h3{margin:0;font-size:14px}
+.A .system-state{font:600 12px -apple-system,sans-serif;color:var(--muted)}
+.A .system-stage[data-stage-state="ok"] .system-state{color:#1e7a3a}
+.A .system-stage[data-stage-state="error"] .system-state{color:var(--danger)}
+.A .system-stage[data-stage-state="stale"] .system-state,.A .system-stage[data-stage-state="retained"] .system-state{color:#a35f00}
+.A .system-claim{grid-column:1/-1;margin:4px 0 0;font-size:13px;overflow-wrap:anywhere}
+.A .system-evidence{grid-column:1/-1;margin:0;font-size:11px;color:var(--muted)}
+.A .system-facts{margin:0;display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:8px 16px;font-size:13px}
+.A .system-fact{display:contents}
+.A .system-fact dt{font-weight:600}
+.A .system-fact dd{margin:0;overflow-wrap:anywhere}
+.A .system-fact[data-fact-state="unavailable"] dd{color:var(--muted)}
+.A .system-view h1:focus{outline:none}
+
+/* S11: Preview state (client-local simulated examples in the inspector) */
+.A .preview-state{margin:10px 0;padding:10px;border:1px dashed var(--muted);border-radius:10px}
+.A .pv-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.A .pv-title{font:600 12px/1.3 -apple-system,sans-serif}
+.A .pv-sim{font:600 11px/1.3 -apple-system,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:var(--amber)}
+.A .pv-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.A .pv-figure{margin:10px 0 6px}
+.A .pv-figure img{display:block;max-width:100%;height:auto;border-radius:6px;background:#000}
+.A .pv-note,.A .pv-caption{margin:8px 0 0;font:400 12px/1.4 -apple-system,sans-serif;color:var(--muted)}
+.A .pv-error{color:var(--amber)}
+
+.conn-banner{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:16px;padding:10px 16px;background:#7a1f1f;color:#fff;font-size:15px}
+.conn-banner button{font:inherit;padding:4px 14px;border-radius:6px;border:1px solid #ffffff88;background:transparent;color:#fff;cursor:pointer}
+
+/* The Inspector has its own close action when it becomes an overlay. */
+.A .inspector-drawer-head{display:none}
+@media (max-width:1180px){
+  .A .inspector-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .A #inspectorClose{border-radius:7px;padding:6px 12px;background:#fff;box-shadow:0 0 0 1px #cdd3d5 inset;font-size:12px}
+}

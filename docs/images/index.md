@@ -1,0 +1,2 @@
+- open-canvas-demo.gif | 2026-12-02 | Reflktive Open Canvas and widget placement in no-panel mode.
+- open-canvas-preview.png | 2026-12-02 | Reflktive editor with a clock and bundled landscape photo in no-panel mode.

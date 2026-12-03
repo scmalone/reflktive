@@ -1,0 +1,3 @@
+{"source_id":"ai_usage","kind":"unavailable","at":1757900000.0,"payload":{"reason":"provider sign-in expired"}}
+{"source_id":"ai_usage","kind":"update","at":1757900120.0,"payload":{"percent":{"codex_5h":41}}}
+{"source_id":"ai_usage","kind":"update","at":1757900240.0,"payload":{"percent":{"codex_5h":43}}}

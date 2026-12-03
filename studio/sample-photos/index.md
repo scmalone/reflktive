@@ -1,0 +1,10 @@
+- LICENSES.md | 2026-11-02 | Individual Commons source links and CC0 provenance.
+- nature-forest-path.jpg | 2026-11-02 | Built-in CC0 public sample; see LICENSES.md.
+- nature-mountain-lake.jpg | 2026-11-02 | Built-in CC0 public sample; see LICENSES.md.
+- nature-sunset-beach.jpg | 2026-11-02 | Built-in CC0 public sample; see LICENSES.md.
+- nature-sunset-coast.jpg | 2026-11-02 | Built-in CC0 public sample; see LICENSES.md.
+- nature-waterfall.jpg | 2026-11-02 | Built-in CC0 public sample; see LICENSES.md.
+- pet-cat-grass.jpg | 2026-11-02 | Built-in CC0 public sample; see LICENSES.md.
+- pet-dog-road.jpg | 2026-11-02 | Built-in CC0 public sample; see LICENSES.md.
+- pet-kitten.jpg | 2026-11-02 | Built-in CC0 public sample; see LICENSES.md.
+- pet-puppy.jpg | 2026-11-02 | Built-in CC0 public sample; see LICENSES.md.

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reflktive</title>
+<link rel="icon" type="image/png" href="/static/reflktive-icon.png">
+<link id="variant-css" rel="stylesheet" href="/static/console.css">
+<link id="normal-css" rel="stylesheet" href="/static/open-canvas.css" disabled>
+<style>
+  #variant-switch{display:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:999;
+    background:#0d1117;border:1px solid #30363d;border-radius:999px;padding:6px 14px;
+    font:600 12px/1 -apple-system,sans-serif;color:#c9d1d9}
+  #variant-switch span{margin-right:4px;color:#8b96a5}
+  #variant-switch button{all:unset;cursor:pointer;padding:6px 10px;border-radius:999px}
+  #variant-switch button.active{background:#182234;color:#fff}
+  #preview{display:block;width:100%;height:auto}
+  .A .canvas-shell,.B .canvas-card{width:min(90%,960px);aspect-ratio:8/3}
+  body[data-ui="debug"] #variant-switch{display:flex}
+  .debug-switch{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 4px;font:600 12px/1 -apple-system,sans-serif;color:#c9d1d9;cursor:pointer}
+  .debug-switch input{accent-color:#6754c7}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav id="variant-switch" aria-label="Studio UI reference">
+  <span>UI reference</span>
+  <button type="button" data-variant="A" aria-pressed="true">Console</button>
+  <button type="button" data-variant="B" aria-pressed="false">Workbench</button>
+</nav>
+<script src="/static/app.js"></script>
+</body></html>

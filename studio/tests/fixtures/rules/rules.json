@@ -1,0 +1,6 @@
+{
+  "rules": [
+    {"if": {"source": "agent:claude-code", "state": "idle"}, "show": 2},
+    {"if": {"source": "weather", "state": "error"}, "show": 3}
+  ]
+}
