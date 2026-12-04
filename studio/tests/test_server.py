@@ -19,6 +19,8 @@ from studio.store import SceneStore
 from studio.server import (
     create_app,
     broadcast_safe,
+    _next_panel_retry_delay,
+    PANEL_RETRY_MAX_SECONDS,
     PANEL_SEND_TIMEOUT_SECONDS,
     THUMBNAIL_REASON_RENDER_FAILED,
     THUMBNAIL_REASON_UNAVAILABLE,
@@ -93,6 +95,169 @@ def test_websocket_connect_sends_scene_without_any_op(tmp_path):
 
     assert len(render_calls) == 1
     assert sent_frames == [b"fake-png"]
+
+
+def test_panel_starts_connecting_then_reports_retry_and_fresh_ack(tmp_path):
+    class RecoveringSender:
+        def __init__(self):
+            self.calls = 0
+
+        def send(self, _frame):
+            self.calls += 1
+            if self.calls == 1:
+                time.sleep(0.05)
+                raise FrameSenderClosedError("no panel")
+
+    sender = RecoveringSender()
+    store = SceneStore(path=tmp_path / "scene.json", schedule=lambda delay, fn: None)
+    app = create_app(
+        store,
+        render_hook=lambda: b"fake-png",
+        frame_sender=sender,
+        panel_connected_at_start=False,
+        scene_tick_seconds=0.02,
+        panel_retry_initial_seconds=0.01,
+        sources=[],
+    )
+
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        with client.websocket_connect("ws://127.0.0.1/ws") as ws:
+            initial = ws.receive_json()
+            assert initial["device"]["state"] == "connecting"
+            assert initial["device"]["last_acknowledged_at_epoch"] is None
+            retry = receive_until(ws, lambda msg: msg.get("device", {}).get("state") == "retrying")[-1]
+            assert "retrying" in retry["device"]["message"]
+            recovered = receive_until(ws, lambda msg: msg.get("device", {}).get("state") == "connected")[-1]
+            assert recovered["device"]["last_acknowledged_at_epoch"] is not None
+
+    assert sender.calls >= 2
+
+
+def test_panel_retry_backoff_doubles_to_and_stays_at_maximum():
+    assert _next_panel_retry_delay(0.5, 0.5) == 1.0
+    assert _next_panel_retry_delay(16.0, 1.0) == PANEL_RETRY_MAX_SECONDS
+    assert _next_panel_retry_delay(PANEL_RETRY_MAX_SECONDS, 1.0) == PANEL_RETRY_MAX_SECONDS
+
+
+def test_stop_during_panel_handshake_sends_latest_scene_not_queued_video(tmp_path):
+    class SlowHandshakeSender:
+        def __init__(self):
+            self.started = threading.Event()
+            self.release = threading.Event()
+            self.sent = []
+
+        def connect(self):
+            self.started.set()
+            self.release.wait(2)
+
+        def send_connected(self, frame):
+            self.sent.append(frame)
+
+    class OneFrameStream:
+        def next_frame(self):
+            return b"\xff\xd8video-frame\xff\xd9"
+
+        def close(self):
+            pass
+
+    sender = SlowHandshakeSender()
+    staging = MediaStaging(root=tmp_path / "staged")
+    store = SceneStore(path=tmp_path / "scene.json", schedule=lambda delay, fn: None)
+    app = create_app(
+        store, render_hook=lambda: b"saved-scene", frame_sender=sender,
+        media_staging=staging,
+        video_stream_factory=lambda *args, **kwargs: OneFrameStream(),
+        panel_connected_at_start=False, scene_tick_seconds=0, sources=[],
+    )
+
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        media = client.post(
+            "/video-source",
+            files={"file": ("clip.mov", io.BytesIO(b"video"), "video/quicktime")},
+        ).json()
+        with client.websocket_connect("ws://127.0.0.1/ws") as ws:
+            ws.receive_json()
+            assert sender.started.wait(1)
+            ws.send_json({"type": "startVideo", "media_id": media["media_id"]})
+            receive_until(ws, lambda msg: msg.get("video", {}).get("state") == "playing")
+            ws.send_json({"type": "stopVideo"})
+            receive_until(ws, lambda msg: msg.get("video", {}).get("state") == "stopped")
+            sender.release.set()
+            deadline = time.monotonic() + 1
+            while not sender.sent and time.monotonic() < deadline:
+                time.sleep(0.001)
+
+    assert sender.sent == [b"saved-scene"]
+
+
+def test_slow_panel_handshake_has_its_own_budget_before_send_watchdog(tmp_path):
+    class SlowHandshakeSender:
+        def __init__(self):
+            self.connected = threading.Event()
+            self.send_started = threading.Event()
+            self.closed = 0
+
+        def connect(self):
+            time.sleep(0.08)  # longer than the frame's 0.03s ACK budget
+            self.connected.set()
+
+        def send_connected(self, _frame):
+            assert self.connected.is_set()
+            self.send_started.set()
+            time.sleep(0.12)  # stalls only after handshake, then trips its watchdog
+
+        def close(self):
+            self.closed += 1
+
+    sender = SlowHandshakeSender()
+    store = SceneStore(path=tmp_path / "scene.json", schedule=lambda delay, fn: None)
+    app = create_app(
+        store, render_hook=lambda: b"fake-png", frame_sender=sender,
+        panel_connected_at_start=False, scene_tick_seconds=0,
+        panel_send_timeout_seconds=0.03, panel_send_abort_grace_seconds=0.01,
+        sources=[],
+    )
+
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        with client.websocket_connect("ws://127.0.0.1/ws") as ws:
+            initial = ws.receive_json()
+            assert initial["device"]["state"] == "connecting"
+            assert sender.send_started.wait(1)
+            retry = receive_until(ws, lambda msg: msg.get("device", {}).get("state") == "retrying")[-1]
+            assert retry["device"]["code"] == "send_timeout"
+
+    assert sender.connected.is_set()
+    assert sender.closed == 1
+
+
+def test_cached_connection_does_not_flap_status_during_healthy_sends(tmp_path):
+    class StableSender:
+        def __init__(self):
+            self.ready = False
+
+        @property
+        def connection_ready(self):
+            return self.ready
+
+        def connect(self):
+            self.ready = True
+            return (1280, 480)
+
+        def send_connected(self, _frame):
+            pass
+
+    store = SceneStore(path=tmp_path / "scene.json", schedule=lambda delay, fn: None)
+    app = create_app(
+        store, render_hook=lambda: b"fake-png", frame_sender=StableSender(),
+        panel_connected_at_start=False, scene_tick_seconds=0.02, sources=[],
+    )
+
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        with client.websocket_connect("ws://127.0.0.1/ws") as ws:
+            receive_until(ws, lambda msg: msg.get("device", {}).get("state") == "connected")
+            later = [ws.receive_json() for _ in range(4)]
+
+    assert all(msg.get("device", {}).get("state") != "connecting" for msg in later)
 
 
 def test_websocket_apply_op_broadcasts_new_scene(tmp_path):
@@ -326,6 +491,7 @@ def test_abrupt_websocket_close_stops_video_and_clears_staging(tmp_path):
     stream = ForeverStream()
     staging = MediaStaging(root=tmp_path / "staged")
     staged = staging.stage("clip.mov", io.BytesIO(b"video-bytes"))
+    staging.prepare(staged.media_id, stream, stream.next_frame())
     store = SceneStore(path=tmp_path / "scene.json", schedule=lambda delay, fn: None)
     app = create_app(
         store,
@@ -342,6 +508,7 @@ def test_abrupt_websocket_close_stops_video_and_clears_staging(tmp_path):
             self.messages = []
             self.receives = iter(
                 [
+                    {"type": "connectionPing", "nonce": "test-nonce"},
                     {"type": "startVideo", "media_id": staged.media_id},
                 ]
             )
@@ -364,6 +531,7 @@ def test_abrupt_websocket_close_stops_video_and_clears_staging(tmp_path):
     assert stream.closed
     assert staging.current is None
     assert any(message.get("video", {}).get("state") == "starting" for message in websocket.messages)
+    assert {"type": "connectionPong", "nonce": "test-nonce"} in websocket.messages
 
 
 def test_panel_send_timeout_seconds_is_unchanged_at_two_seconds():

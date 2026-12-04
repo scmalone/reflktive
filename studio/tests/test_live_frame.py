@@ -202,7 +202,7 @@ def test_video_takes_the_stream_then_live_resumes(tmp_path):
             self.closed = False
         def next_frame(self):
             time.sleep(0.01)
-            return b"\xff\xd8video"
+            return b"\xff\xd8video\xff\xd9"
         def close(self):
             self.closed = True
     app = create_app(store, render_hook=lambda: b"png", frame_sender=Sender(),
@@ -217,8 +217,8 @@ def test_video_takes_the_stream_then_live_resumes(tmp_path):
             assert b"\xff\xd8live" in sent
             ws.send_json({"type": "startVideo", "media_id": media_id})
             time.sleep(0.2)
-            assert b"\xff\xd8video" in sent
-            first_video = sent.index(b"\xff\xd8video")
+            assert b"\xff\xd8video\xff\xd9" in sent
+            first_video = sent.index(b"\xff\xd8video\xff\xd9")
             assert b"\xff\xd8live" not in sent[first_video:]
             ws.send_json({"type": "stopVideo"})
             time.sleep(0.2)

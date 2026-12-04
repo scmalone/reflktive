@@ -16,6 +16,52 @@ end run
 APPLESCRIPT
 }
 
+open_log() {
+  if [[ -f "$log_path" ]]; then
+    open -a TextEdit "$log_path"
+  else
+    open -R "${log_path:h}"
+  fi
+}
+
+show_start_failure() {
+  local details="$1" choice
+  if [[ "$details" == *STARTUP_TIMEOUT* || "$details" == *STARTUP_EXITED* ]]; then
+    choice="$(osascript - "$details" "$log_path" <<'APPLESCRIPT'
+on run argv
+  set messageText to (item 1 of argv) & return & return & "Local log: " & (item 2 of argv)
+  set result to display dialog messageText with title "Reflktive did not start" buttons {"Start Preview Only", "Open Log", "OK"} default button "OK" with icon stop
+  return button returned of result
+end run
+APPLESCRIPT
+)"
+    case "$choice" in
+      "Start Preview Only")
+        if THERMALRIGHT_STUDIO_NO_PANEL=1 "$studioctl" restart; then
+          open "$url"
+          notice "Reflktive preview is running without panel output."
+          return 0
+        else
+          alert "Preview-only start failed. Local log: $log_path"
+          return 1
+        fi
+        ;;
+      "Open Log") open_log ;;
+    esac
+  else
+    choice="$(osascript - "$details" "$log_path" <<'APPLESCRIPT'
+on run argv
+  set messageText to (item 1 of argv) & return & return & "Local log: " & (item 2 of argv)
+  set result to display dialog messageText with title "Reflktive did not start" buttons {"Open Log", "OK"} default button "OK" with icon stop
+  return button returned of result
+end run
+APPLESCRIPT
+)"
+    [[ "$choice" == "Open Log" ]] && open_log
+  fi
+  return 1
+}
+
 notice() {
   osascript - "$1" <<'APPLESCRIPT'
 on run argv
@@ -43,13 +89,17 @@ fi
 
 case "$action" in
   start|"Start Reflktive")
-    "$studioctl" restart || true
-    if studio_is_healthy; then
+    if start_output="$("$studioctl" restart 2>&1)"; then
       open "$url"
       notice "Reflktive is running."
     else
-      alert "Reflktive did not start. Its local log is at $log_path."
-      exit 1
+      if studio_is_healthy; then
+        open "$url"
+        notice "Reflktive is running."
+        exit 0
+      fi
+      show_start_failure "$start_output"
+      exit $?
     fi
     ;;
   stop|"Stop Reflktive")
@@ -61,7 +111,7 @@ case "$action" in
     fi
     ;;
   open|"Open Reflktive")
-    if "$studioctl" status; then
+    if studio_is_healthy; then
       open "$url"
     else
       alert "Reflktive is not running. Choose Start Reflktive first."

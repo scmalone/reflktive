@@ -183,6 +183,93 @@ def test_send_returns_an_acknowledgment_receipt(tmp_path, monkeypatch):
     assert receipt.send_duration_seconds >= 0
 
 
+def test_expected_resolution_is_checked_before_frame_acknowledgment(tmp_path, monkeypatch):
+    fake_proc = FakeProcess(stdout_lines=["RESOLUTION 1280 480\n", "OK sent\n"])
+    monkeypatch.chdir(tmp_path)
+    sender = FrameSender(
+        device="0416:5302",
+        popen_factory=lambda *args, **kwargs: fake_proc,
+        expected_resolution=(1280, 480),
+        lazy_start=True,
+    )
+
+    receipt = sender.send(b"fake-png-bytes")
+
+    assert receipt.acknowledged_at_epoch > 0
+    assert len(fake_proc.stdin.written) == 1
+
+
+def test_expected_resolution_mismatch_prevents_frame_send(tmp_path, monkeypatch):
+    fake_proc = FakeProcess(stdout_lines=["RESOLUTION 240 320\n"])
+    monkeypatch.chdir(tmp_path)
+    sender = FrameSender(
+        device="0416:5302",
+        popen_factory=lambda *args, **kwargs: fake_proc,
+        expected_resolution=(1280, 480),
+        lazy_start=True,
+    )
+
+    with pytest.raises(FrameSenderClosedError, match="canvas size mismatch"):
+        sender.send(b"fake-png-bytes")
+
+    assert fake_proc.stdin.written == []
+    assert fake_proc.terminated
+
+
+def test_lazy_start_defers_spawn_and_keeps_slow_handshake_off_caller(tmp_path, monkeypatch):
+    import time
+
+    class SlowStdout(FakeStdout):
+        def readline(self):
+            time.sleep(0.05)
+            return super().readline()
+
+    fake_proc = FakeProcess(stdout_lines=["RESOLUTION 1280 480\n", "OK sent\n"])
+    fake_proc.stdout = SlowStdout(["RESOLUTION 1280 480\n", "OK sent\n"])
+    spawned = []
+
+    def popen(*args, **kwargs):
+        spawned.append(True)
+        return fake_proc
+
+    monkeypatch.chdir(tmp_path)
+    sender = FrameSender(
+        device="0416:5302", popen_factory=popen,
+        expected_resolution=(1280, 480), lazy_start=True,
+    )
+    assert spawned == []
+
+    receipt = sender.send(b"fake-png-bytes")
+
+    assert receipt.acknowledged_at_epoch > 0
+    assert spawned == [True]
+    assert len(fake_proc.stdin.written) == 1
+
+
+def test_lazy_resolution_is_cached_and_send_connected_never_reconnects(tmp_path, monkeypatch):
+    fake_proc = FakeProcess(stdout_lines=["RESOLUTION 1280 480\n", "OK sent\n"])
+    spawned = []
+
+    def popen(*args, **kwargs):
+        spawned.append(True)
+        return fake_proc
+
+    monkeypatch.chdir(tmp_path)
+    sender = FrameSender(
+        device="0416:5302", popen_factory=popen,
+        expected_resolution=(1280, 480), lazy_start=True,
+    )
+    assert sender.connect() == (1280, 480)
+    assert sender.read_resolution() == (1280, 480)
+    assert sender.send_connected(b"fake-png-bytes").acknowledged_at_epoch > 0
+    assert len(fake_proc.stdin.written) == 1
+
+    sender.close()
+    with pytest.raises(FrameSenderClosedError, match="not connected"):
+        sender.send_connected(b"must-not-send")
+    assert spawned == [True]
+
+
 def test_popen_invoked_without_sudo_and_with_device(tmp_path, monkeypatch):
     fake_proc = FakeProcess()
 
@@ -590,11 +677,11 @@ def test_close_does_not_block_on_a_slow_concurrent_connect(tmp_path):
 
 
 def test_a_connect_slower_than_the_send_timeout_still_succeeds(tmp_path):
-    """A fake process whose startup-line readline() sleeps significantly
-    longer than studio/server.py's 2.0s PANEL_SEND_TIMEOUT_SECONDS (but well
-    under FrameSender's own connect budget) must still result in a
-    successful connect and a normal, deliverable helper -- proving the
-    connect phase is no longer bound by the per-frame send timeout.
+    """A lazy first connection whose startup-line readline() sleeps
+    significantly longer than studio/server.py's 2.0s
+    PANEL_SEND_TIMEOUT_SECONDS (but under FrameSender's own connect budget)
+    must still connect and deliver a frame. This proves first startup uses
+    the same separately bounded handshake path as reconnects.
 
     Note: unlike the concurrency test above, this one is not expected to
     fail against the pre-fix code on its own terms (nothing in the old
@@ -604,16 +691,14 @@ def test_a_connect_slower_than_the_send_timeout_still_succeeds(tmp_path):
     it). Its collection depends on `_CONNECT_TIMEOUT_SECONDS`, which does
     not exist before this packet, so it is still red-first at the module
     level (see the import at the top of this file)."""
-    initial = FakeProcess()
     slow = FakeProcess(stdout_lines=[])
     delay = 2.3
     assert delay > 2.0
     assert delay < _CONNECT_TIMEOUT_SECONDS
     slow.stdout = DelayedStartupStdout(delay=delay, lines=["RESOLUTION 1280 480\n", "OK sent\n"])
-    processes = iter([initial, slow])
-
-    sender = FrameSender(device="0416:5302", popen_factory=lambda *a, **k: next(processes))
-    sender.close()
+    sender = FrameSender(
+        device="0416:5302", popen_factory=lambda *a, **k: slow, lazy_start=True
+    )
 
     started_at = time.monotonic()
     receipt = sender.send(b"fake-png-bytes")

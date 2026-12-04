@@ -47,7 +47,7 @@ def _ingest_error(registry, source_id: str, message: str) -> None:
     )
 
 
-async def run_sources(registry, sources, *, sleep=asyncio.sleep) -> None:
+async def run_sources(registry, sources, *, sleep=asyncio.sleep, wake_events=None) -> None:
     """Run every pull source on its own task so a slow, blocked, or failing
     source can never delay another source's polls. Cancelling `run_sources`
     cancels every source task."""
@@ -59,7 +59,7 @@ async def run_sources(registry, sources, *, sleep=asyncio.sleep) -> None:
         if callable(attach):
             attach(registry)
     tasks = [
-        asyncio.create_task(_run_one(registry, source, sleep))
+        asyncio.create_task(_run_one(registry, source, sleep, (wake_events or {}).get(source.source_id)))
         for source in sources
     ]
     try:
@@ -86,7 +86,10 @@ def _consume(task: asyncio.Future) -> None:
         task.exception()
 
 
-def _ingest_result(registry, source, task: asyncio.Future) -> None:
+def _ingest_result(registry, source, task: asyncio.Future, generation: object) -> None:
+    if generation != getattr(source, "generation", 0):
+        logger.info("source %s: discarding a poll from an old configuration", source.source_id)
+        return
     try:
         result = task.result()
     except Exception as exc:
@@ -100,23 +103,25 @@ def _ingest_result(registry, source, task: asyncio.Future) -> None:
         registry.ingest(event)
 
 
-async def _run_one(registry, source, sleep) -> None:
+async def _run_one(registry, source, sleep, wake_event=None) -> None:
     # A poll that outlives its timeout keeps running in its thread (threads
     # cannot be cancelled). It stays `in_flight` and no new poll starts until
     # it finishes, so a permanently hung poll holds at most one thread.
     in_flight: asyncio.Future | None = None
+    generation = getattr(source, "generation", 0)
     while True:
         started = registry.clock()
         if in_flight is not None and in_flight.done():
             logger.info("source %s: discarding a timed-out poll's late result", source.source_id)
             in_flight = None
         if in_flight is None:
+            generation = getattr(source, "generation", 0)
             task = asyncio.ensure_future(asyncio.to_thread(source.poll))
             task.add_done_callback(_consume)
             timeout = _poll_timeout(source)
             done, _ = await asyncio.wait({task}, timeout=timeout)
             if task in done:
-                _ingest_result(registry, source, task)
+                _ingest_result(registry, source, task, generation)
             else:
                 in_flight = task
                 _ingest_error(registry, source.source_id, f"poll timed out after {timeout:g}s")
@@ -135,7 +140,31 @@ async def _run_one(registry, source, sleep) -> None:
         if isinstance(wake_check, (int, float)) and 0 < wake_check <= 60:
             deadline = registry.clock() + delay
             while delay > 0:
-                await sleep(min(delay, wake_check))
+                wait_for = min(delay, wake_check)
+                if wake_event is None:
+                    await sleep(wait_for)
+                else:
+                    if await _sleep_or_wake(sleep, wake_event, wait_for):
+                        break
                 delay = max(0.0, deadline - registry.clock())
         else:
-            await sleep(delay)
+            if wake_event is None:
+                await sleep(delay)
+            else:
+                await _sleep_or_wake(sleep, wake_event, delay)
+
+
+async def _sleep_or_wake(sleep, wake_event: asyncio.Event, delay: float) -> bool:
+    if wake_event.is_set():
+        wake_event.clear()
+        return True
+    sleeper = asyncio.create_task(sleep(delay))
+    wake = asyncio.create_task(wake_event.wait())
+    done, pending = await asyncio.wait({sleeper, wake}, return_when=asyncio.FIRST_COMPLETED)
+    for task in pending:
+        task.cancel()
+    await asyncio.gather(*pending, return_exceptions=True)
+    if wake in done and wake_event.is_set():
+        wake_event.clear()
+        return True
+    return False

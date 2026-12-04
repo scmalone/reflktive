@@ -64,6 +64,21 @@ def test_disable_builtin_sources_env_keeps_demo_sources(monkeypatch, tmp_path):
                                               "sports_scores"]
 
 
+def test_panel_startup_does_not_wait_for_resolution_handshake(monkeypatch, tmp_path):
+    monkeypatch.setenv("THERMALRIGHT_DISPLAY_DATA_DIR", str(tmp_path))
+    with patch("studio.main.FrameSender") as frame_sender, patch("studio.main.uvicorn.run"), patch(
+        "studio.main.atexit.register"
+    ), patch("studio.main.create_app") as create_app:
+        with patch("sys.argv", ["studio"]):
+            main.main()
+
+    frame_sender.assert_called_once_with(
+        device="0416:5302", expected_resolution=(1280, 480), lazy_start=True
+    )
+    frame_sender.return_value.read_resolution.assert_not_called()
+    assert create_app.call_args.kwargs["panel_connected_at_start"] is False
+
+
 
 def run_main_capturing_create_app(monkeypatch, *argv):
     monkeypatch.setattr("sys.argv", ["studio", *argv])

@@ -362,6 +362,9 @@ class SportsScoresSource:
         self._prefetch_resume_at = 0.0
         self.interval_seconds = IDLE_INTERVAL
         self._teams = tuple(dict(team) for team in teams) if teams is not None else None
+        self._requested_teams = self._teams
+        self._settings_loaded = teams is not None
+        self._generation = 0
         self._game_memory: dict[str, dict | None] = {t["key"]: None for t in (self._teams or ())}
         self._last: dict[str, dict | None] = {t["key"]: None for t in (self._teams or ())}
         self._next: dict[str, dict | None] = {t["key"]: None for t in (self._teams or ())}
@@ -375,15 +378,40 @@ class SportsScoresSource:
         self._failing_since: float | None = None
         self._failing_message: str | None = None
 
+    @property
+    def generation(self) -> int:
+        return self._generation
+
+    def reload_settings(self) -> int:
+        self._requested_teams = sports_settings()
+        self._settings_loaded = True
+        self._generation += 1
+        return self._generation
+
+    def _reset_teams(self, teams: tuple[dict, ...]) -> None:
+        self._teams = tuple(dict(team) for team in teams)
+        self._game_memory = {t["key"]: None for t in self._teams}
+        self._last = {t["key"]: None for t in self._teams}
+        self._next = {t["key"]: None for t in self._teams}
+        self._due = {t["key"]: 0.0 for t in self._teams}
+        self._goal_keys.clear()
+        self._final_ids.clear()
+        self._final_seen.clear()
+        self._seeded.clear()
+        self._calendars.clear()
+        self._events.clear()
+        self._failing_since = None
+        self._failing_message = None
+        self._prefetch_resume_at = 0.0
+
     # --- poll ---
 
     def poll(self) -> dict:
-        if self._teams is None:
-            self._teams = sports_settings()
-            for team in self._teams:
-                key = team["key"]
-                self._game_memory[key] = self._last[key] = self._next[key] = None
-                self._due[key] = 0.0
+        if not self._settings_loaded:
+            self._requested_teams = sports_settings()
+            self._settings_loaded = True
+        if self._teams != self._requested_teams:
+            self._reset_teams(self._requested_teams or ())
         if not self._teams:
             return {"kind": "error", "payload": {"message": "sports not configured"}}
         logo_dir = self._logo_dir if self._logo_dir is not None else data_dir() / "team-logos"

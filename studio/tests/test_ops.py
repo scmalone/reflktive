@@ -139,6 +139,7 @@ def test_set_widget_setting_changes_one_key_and_keeps_the_rest():
     new_scene = apply_op(scene, {"type": "setWidgetSetting", "region": 0, "key": "format", "value": "24h"})
     assert new_scene.regions[0].settings == {
         "format": "24h",
+        "style": "Standard",
         "showSeconds": True,
         "showDate": True,
         "label": "",

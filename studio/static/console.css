@@ -511,6 +511,25 @@ body:has(#app .A){margin:0}
 .A .source-consumers{margin-top:8px;font-size:12px;color:var(--muted)}
 .A .source-card details{margin-top:8px;font-size:12px}
 .A .source-card summary{cursor:pointer;color:var(--muted)}
+.A .source-setup{display:grid;gap:12px;margin-top:24px}
+.A .source-setup>h2{margin:0;font-size:18px}
+.A .source-setup-card{display:grid;gap:8px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.A .source-setup-card h2{margin:0;font-size:15px}
+.A .source-setup-card label,.A .source-setup-card legend{font-size:12px;font-weight:650;color:var(--muted)}
+.A .source-setup-card input:not([type=checkbox]){box-sizing:border-box;width:100%;min-height:36px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--page);color:var(--fg);font:inherit}
+.A .source-form-row{display:flex;gap:8px;align-items:center}
+.A .source-form-row input{flex:1;min-width:0}
+.A .source-setup-card button{justify-self:start;min-height:32px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
+.A .source-setup-card button:disabled{opacity:.55;cursor:wait}
+.A .source-check{display:flex;align-items:center;gap:8px}
+.A .source-setup-card fieldset{display:flex;gap:14px;border:1px solid var(--line);border-radius:7px}
+.A .source-match-list,.A .source-team-list{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+.A .source-match{display:flex;gap:8px;align-items:baseline;max-width:100%;overflow-wrap:anywhere}
+.A .source-match span{font-size:11px;color:var(--muted)}
+.A .source-team-list li{display:flex;gap:10px;justify-content:space-between;align-items:center;font-size:12px}
+.A .source-team-fields{display:grid;gap:6px}
+.A .source-credit{font-size:11px}
+.A .source-setup-notice{padding:8px 10px;border-radius:7px;background:var(--card);color:var(--fg)}
 .A .source-fields{margin:6px 0 0;overflow-wrap:anywhere}
 .A .source-dynamic{font-size:12px}
 .A .source-link{margin-left:8px;font:600 12px -apple-system,sans-serif;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}

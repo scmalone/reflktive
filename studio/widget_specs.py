@@ -46,6 +46,10 @@ WIDGET_SPECS: dict[str, WidgetSpec] = {
         label="Time",
         settings=(
             SettingField("format", "Format", "choice", "12h", choices=("12h", "24h")),
+            SettingField("style", "Clock style", "choice", "Standard", choices=(
+                "Standard", "Split-flap", "Seven-segment LED", "CRT scanline",
+                "Rotoscoped ink", "Green phosphor", "Steampunk brass",
+            )),
             SettingField("showSeconds", "Show seconds", "boolean", True),
             SettingField("showDate", "Show date", "boolean", True),
             SettingField("label", "Label", "text", ""),

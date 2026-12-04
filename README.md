@@ -4,7 +4,7 @@
 
 Arrange clocks, photos, and live widgets in your browser, then show the scene on a supported USB desk LCD from your Mac.
 
-**v0.1.0 prototype · macOS · Thermalright Trofeo Vision 6.86-inch LCD (HID Type 2)**
+**v0.1.1 prototype · macOS · Thermalright Trofeo Vision 6.86-inch LCD (HID Type 2)**
 
 [Try without a panel](#try-without-a-panel) · [Connect the tested LCD](#connect-the-tested-lcd)
 
@@ -44,17 +44,17 @@ Run `zsh scripts/studioctl stop` when finished. Use one panel runtime at a time.
 
 ## Widgets and optional sources
 
-Build full-screen or split scenes with Clock, Photos, System Health, Timer, Big Number, News, and Weather. Edits save automatically, and **Undo** reverses a committed edit. Weather needs coordinates in a local copy of [the source settings example](source-settings.example.json). Optional AI Usage needs a separately installed and configured `quota-axi`. See [configuration](docs/configuration.md) for source opt-in, local data paths, and which requests leave your Mac.
+Build full-screen or split scenes with Clock, Photos, System Health, Timer, Big Number, News, and Weather. Edits save automatically, and **Undo** reverses a committed edit. Use **Sources** to configure Weather, Sports scores, and optional AI Usage. AI Usage needs a separately installed and configured `quota-axi`. A [settings example](source-settings.example.json) is available for manual configuration. See [configuration](docs/configuration.md) for source opt-in, local data paths, and which requests leave your Mac.
 
 For local video preview, install FFmpeg on PATH or set `STUDIO_FFMPEG`. Use **Stop** to clear the staged clip and restore the scene. Video playback is optional and panel throughput varies by clip and hardware.
 
 ## Troubleshooting
 
-- **Weather/sports unavailable:** check the local source settings and restart. Usage also needs its separately installed tool.
-- **Video fails:** check ffmpeg or STUDIO_FFMPEG. Stop clears the current staged clip and restores the scene.
-- **Reflktive will not start:** check `studioctl status` and the local log. If it reports an unrelated listener or unrecognized process, identify that process before retrying.
-- **Panel absent or disconnected:** Reflktive keeps serving the browser and retries the panel with increasing delay, up to 30 seconds between failed send attempts. Use preview-only mode to work without the sender.
-- **Stale browser connection:** Studio shows the lost connection and reloads when the server answers again.
+- **Weather, sports, or usage unavailable:** open **Sources**. Set a city or ZIP for Weather, enable your ESPN teams for Sports, or check the quota helper and provider setup for AI usage. Saving refreshes the affected source.
+- **Video fails:** use **Check FFmpeg** in the video controls before choosing a clip. If FFmpeg is unavailable, install it or set `STUDIO_FFMPEG` to its local path, then recheck. **Cancel** ends a pending clip check. **Stop** restores the scene during playback.
+- **Reflktive will not start:** open **Check Status** in the Finder launcher or run `zsh scripts/studioctl status`. Follow the reported next step. If a different process owns the port, identify it before retrying. The launcher can open the local log or offer **Start Preview Only** after a startup timeout.
+- **Panel absent or disconnected:** Keep editing while Reflktive reconnects in the background. Retry delays increase up to 30 seconds. **Advanced → System** shows the last sender acknowledgment. Use preview-only mode when you want panel output disabled.
+- **Stale browser connection:** Reflktive marks the editor offline and reconnects in place. Review the current scene before retrying any edit interrupted by the disconnect.
 
 ## Built with and verified by
 

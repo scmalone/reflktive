@@ -5,6 +5,8 @@ unreported: a `startVideo` op whose stream construction fails must answer the
 client with the reason, and must not leave a staged clip behind.
 """
 import io
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from fastapi.testclient import TestClient
 
@@ -77,6 +79,37 @@ def test_video_source_rejects_an_empty_selection(tmp_path):
     assert staging.current is None
 
 
+def test_video_source_rejects_a_clip_without_readable_video_and_clears_staging(tmp_path):
+    def no_frames(*args, **kwargs):
+        class InvalidStream:
+            def next_frame(self):
+                raise VideoError("No readable video stream was found in this clip.", kind="unreadable_clip")
+            def close(self): pass
+        return InvalidStream()
+
+    client, staging = make_client(tmp_path, stream_factory=no_frames)
+    response = _upload(client, name=b"not-a-video.mp4", data=b"not an mp4")
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "No readable video stream was found in this clip. Choose another clip."
+    assert staging.current is None
+
+
+def test_video_readiness_uses_override_and_hides_its_path(tmp_path, monkeypatch):
+    from studio.video import FFMPEG_ENV_VAR
+
+    client, _ = make_client(tmp_path)
+    missing = tmp_path / "private path" / "ffmpeg"
+    monkeypatch.setenv(FFMPEG_ENV_VAR, str(missing))
+
+    response = client.get("/video-readiness")
+
+    assert response.status_code == 200
+    assert response.json()["ready"] is False
+    assert "STUDIO_FFMPEG" in response.json()["message"]
+    assert str(tmp_path) not in response.text
+
+
 def test_start_video_plays_the_staged_clip_and_reports_only_its_name(tmp_path):
     client, staging = make_client(tmp_path)
     media_id = _upload(client).json()["media_id"]
@@ -94,19 +127,124 @@ def test_start_video_plays_the_staged_clip_and_reports_only_its_name(tmp_path):
         assert playing["preview_mime"] == "image/jpeg"
 
 
-def test_start_video_reports_a_stream_failure_and_discards_the_clip(tmp_path):
-    def failing_factory(*args, **kwargs):
-        raise VideoError("ffmpeg was not found on PATH or at /opt/homebrew/bin/ffmpeg")
+def test_play_uses_the_decoder_session_and_frame_created_during_selection(tmp_path):
+    streams = []
 
-    client, staging = make_client(tmp_path, stream_factory=failing_factory)
+    def factory(*args, **kwargs):
+        stream = FakeStream()
+        streams.append(stream)
+        return stream
+
+    client, _ = make_client(tmp_path, stream_factory=factory)
+    uploaded = _upload(client)
+    assert uploaded.status_code == 200
+    assert len(streams) == 1
+    # The picker consumed the first frame as its readiness check.
+    assert streams[0].frames == [b"\xff\xd8two\xff\xd9"]
+
+    with client.websocket_connect("ws://127.0.0.1/ws") as ws:
+        ws.receive_json()
+        ws.send_json({"type": "startVideo", "media_id": uploaded.json()["media_id"]})
+        assert ws.receive_json()["video"]["state"] == "starting"
+        playing = ws.receive_json()
+        assert playing["video"]["state"] == "playing"
+        assert base64.b64decode(playing["preview_b64"]) == b"\xff\xd8one\xff\xd9"
+    assert len(streams) == 1
+
+
+def test_failure_after_first_frame_restores_the_saved_scene(tmp_path):
+    sent = []
+
+    class FailingAfterFirstFrame:
+        def __init__(self, *args, **kwargs): self.calls = 0
+        def next_frame(self):
+            self.calls += 1
+            if self.calls == 1:
+                return b"\xff\xd8first\xff\xd9"
+            raise VideoError("private decoder output", kind="decoder")
+        def close(self): pass
+
+    class FakeSender:
+        def send(self, frame): sent.append(frame)
+
+    store = SceneStore(path=tmp_path / "scene.json", schedule=lambda delay, fn: None)
+    staging = MediaStaging(root=tmp_path / "staged")
+    app = create_app(
+        store,
+        render_hook=lambda: b"saved-scene-png",
+        frame_sender=FakeSender(),
+        video_stream_factory=FailingAfterFirstFrame,
+        media_staging=staging,
+    )
+    client = TestClient(app, base_url="http://127.0.0.1")
     media_id = _upload(client).json()["media_id"]
 
     with client.websocket_connect("ws://127.0.0.1/ws") as ws:
         ws.receive_json()
         ws.send_json({"type": "startVideo", "media_id": media_id})
-        assert "ffmpeg was not found" in ws.receive_json()["error"]
+        assert ws.receive_json()["video"]["state"] == "starting"
+        playing = ws.receive_json()
+        assert playing["video"]["state"] == "playing"
+        while True:
+            message = ws.receive_json()
+            if message.get("video", {}).get("state") == "error":
+                break
 
+    assert message["video"]["message"] == "Playback stopped after a decoder error. Choose the clip again or try another."
+    assert message["preview_mime"] == "image/png"
+    assert base64.b64decode(message["preview_b64"]) == b"saved-scene-png"
+    assert sent[-1] == b"saved-scene-png"
     assert staging.current is None
+
+
+def test_start_video_reports_a_stream_failure_and_discards_the_clip(tmp_path):
+    def failing_factory(*args, **kwargs):
+        raise VideoError("ffmpeg override failed at /private/tmp/custom ffmpeg")
+
+    client, staging = make_client(tmp_path, stream_factory=failing_factory)
+    response = _upload(client)
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Could not start the video decoder. Check FFmpeg and recheck its readiness."
+    assert "/private/tmp" not in response.text
+    assert staging.current is None
+
+
+def test_cancel_during_first_frame_closes_staging_and_next_clip_works(tmp_path):
+    entered_decoder = threading.Event()
+    release_decoder = threading.Event()
+    streams = []
+
+    class SlowStream:
+        def __init__(self): self.closed = False
+        def next_frame(self):
+            entered_decoder.set()
+            release_decoder.wait(2)
+            raise VideoError("cancelled decoder", kind="unreadable_clip")
+        def close(self):
+            self.closed = True
+            release_decoder.set()
+
+    def factory(*args, **kwargs):
+        stream = SlowStream() if not streams else FakeStream()
+        streams.append(stream)
+        return stream
+
+    client, staging = make_client(tmp_path, stream_factory=factory)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(_upload, client)
+        assert entered_decoder.wait(1)
+        cancelled = client.post("/video-cancel")
+        assert cancelled.status_code == 200
+        response = pending.result(timeout=2)
+
+    assert response.status_code == 422
+    assert staging.current is None
+    assert streams[0].closed
+
+    next_clip = _upload(client)
+    assert next_clip.status_code == 200
+    assert staging.current is not None
 
 
 def test_start_video_rejects_an_unstaged_media_id(tmp_path):

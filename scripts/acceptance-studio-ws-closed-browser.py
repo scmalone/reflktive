@@ -43,7 +43,29 @@ def group_closed(browser, base: str, errors: list[str]) -> None:
     client = s05a.open_client(browser, base, errors)
     try:
         require(client.js("() => !document.getElementById('connBanner')"), "banner shown while connected")
-        client.js("() => { window.__marker = 1; ws.close(); }")
+        ack_checks = client.js("""() => {
+          const revision = normalRevision;
+          wsPendingMutations = [{kind: 'normal', opId: 'wanted'}];
+          acknowledgeWsMutations({op: 'normalCommit', opId: 'other', compositionRevision: revision + 1});
+          const mismatchedNormalRetained = wsPendingMutations.length === 1;
+          acknowledgeWsMutations({op: 'normalCommit', opId: 'wanted', compositionRevision: revision + 1});
+          const matchingNormalCleared = wsPendingMutations.length === 0;
+          wsPendingMutations = [{kind: 'advanced', type: 'setWidget', baseRevision: revision,
+            baseDirty: dirty, baseSelectedSlot: sceneSlots.selected}];
+          acknowledgeWsMutations({scene, display: displayInfo, compositionRevision: revision});
+          const unchangedAdvancedRetained = wsPendingMutations.length === 1;
+          acknowledgeWsMutations({scene, display: displayInfo, compositionRevision: revision + 1});
+          const changedAdvancedCleared = wsPendingMutations.length === 0;
+          return {mismatchedNormalRetained, matchingNormalCleared,
+            unchangedAdvancedRetained, changedAdvancedCleared};
+        }""")
+        require(ack_checks == {
+            "mismatchedNormalRetained": True,
+            "matchingNormalCleared": True,
+            "unchangedAdvancedRetained": True,
+            "changedAdvancedCleared": True,
+        }, f"mutation acknowledgments were misclassified: {ack_checks!r}")
+        client.js("() => { window.__marker = 1; window.__oldSocket = ws; dirty = true; ws.close(); }")
         client.wait("() => !!document.getElementById('connBanner')")
         text = client.js("() => document.getElementById('connBanner').textContent.replace(/\\s+/g, ' ').trim()")
         require("lost" in text.lower() and "Reload" in text, f"banner text is {text!r}")
@@ -51,12 +73,125 @@ def group_closed(browser, base: str, errors: list[str]) -> None:
         client.js("() => sendOp({ type: 'setWidget', region: 0, widget: 'sessions' })")
         require(client.js("() => scene.regions[0].widget") == "clock", "scene changed on a closed connection")
         require(client.js("() => !!document.getElementById('connBanner')"), "banner went away after an edit attempt")
-        # Studio is still up, so the page brings itself back.
-        client.page.wait_for_function("() => window.__marker !== 1", timeout=15000)
-        client.page.wait_for_function("() => ws.readyState === 1 && !document.getElementById('connBanner')", timeout=15000)
-        log("closed connection shown, edit refused, page reloaded onto a live connection")
+        # Studio is still up, so the same page reconciles from a fresh payload.
+        client.page.wait_for_function("() => ws !== window.__oldSocket && ws.readyState === 1 && normalReconciled", timeout=15000)
+        require(client.js("() => window.__marker === 1"), "page reloaded instead of reconnecting in place")
+        recovered = client.text("#connBanner")
+        require("Advanced changes that were not saved before the disconnect are unavailable" in recovered,
+                f"lost Advanced draft was not explained after reconnect: {recovered!r}")
+        log("closed connection shown, edit refused, saved scene restored with draft-loss copy")
     finally:
         client.close()
+
+
+def group_accepted_in_flight(browser, base: str, errors: list[str]) -> None:
+    client = s05a.open_client(browser, base, errors)
+    try:
+        op_id = client.js("""() => {
+          const id = 'reconnect-accepted-op';
+          const makeOpId = normalOpId;
+          window.__oldSocket = ws;
+          const prior = ws.onmessage;
+          ws.onmessage = function (event) {
+            const message = JSON.parse(event.data);
+            if (message.opId === id) {
+              window.__acceptedReply = message;
+              setTimeout(() => ws.close(), 0);
+              return;
+            }
+            prior.call(this, event);
+          };
+          normalOpId = () => id;
+          normalCommit({type: 'setWidget', region: 0, widget: 'photo'});
+          normalOpId = makeOpId;
+          return id;
+        }""")
+        client.wait("() => window.__acceptedReply && !window.__acceptedReply.error")
+        accepted = client.js("() => window.__acceptedReply.scene.regions[0].widget")
+        require(accepted == "photo", f"server did not accept the in-flight edit: {accepted!r}")
+        client.page.wait_for_function(
+            "() => ws !== window.__oldSocket && ws.readyState === 1 && scene.regions[0].widget === 'photo'",
+            timeout=15000,
+        )
+        client.page.wait_for_function(
+            "() => (document.querySelector('#ocBanner, #connBanner')?.textContent || '').includes('Review it before retrying')",
+            timeout=5000,
+        )
+        notice = client.js("() => document.querySelector('#ocBanner, #connBanner')?.textContent || ''")
+        require("Review it before retrying" in notice, f"reconnect did not show the accepted server result: {notice!r}")
+        repeated = [frame for frame in client.sent if frame.get("type") == "normalCommit" and frame.get("opId") == op_id]
+        require(len(repeated) == 1, f"in-flight edit was replayed: {repeated!r}")
+        log("accepted in-flight edit reconciled from the server and was not replayed")
+    finally:
+        client.close()
+
+
+def group_half_open(browser, base: str, errors: list[str]) -> None:
+    page = browser.new_page()
+    page.add_init_script("""
+      (() => {
+        const original = WebSocket.prototype.send;
+        const descriptor = Object.getOwnPropertyDescriptor(WebSocket.prototype, 'onmessage');
+        Object.defineProperty(WebSocket.prototype, 'onmessage', {
+          configurable: true,
+          enumerable: true,
+          get() { return descriptor.get.call(this); },
+          set(handler) {
+            descriptor.set.call(this, event => {
+              let message = null;
+              try { message = JSON.parse(event.data); } catch (_) {}
+              window.__lastWrapped = {silence: this.__silenceAfterInitial, keys: Object.keys(message || {}), type: message?.type};
+              if (this.__silenceAfterInitial && message?.type !== 'connectionPong') return;
+              handler.call(this, event);
+              if (message?.scene && message?.display && message?.compositionRevision !== undefined) {
+                this.__silenceAfterInitial = true;
+              }
+            });
+          },
+        });
+        WebSocket.prototype.send = function (data) {
+          if (typeof data === 'string') {
+            try {
+              const message = JSON.parse(data);
+              if (message.type === 'connectionPing') {
+                if (!window.__silentSocket) {
+                  window.__silentSocket = this;
+                  window.__suppressedPing = true;
+                }
+                if (this === window.__silentSocket) return;
+              }
+            } catch (_) {}
+          }
+          return original.call(this, data);
+        };
+      })();
+    """)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(base)
+    try:
+        page.wait_for_function("() => scene && ws.readyState === 1", timeout=15000)
+        expected_widget = page.evaluate("""() => {
+          window.__oldSocket = ws;
+          window.__marker = 1;
+          wsPendingMutations = [{kind: 'normal', opId: 'pending-through-timeout'}];
+          return scene.regions[0].widget;
+        }""")
+        page.wait_for_function("() => window.__suppressedPing === true", timeout=20000)
+        try:
+            page.wait_for_function("() => window.__oldSocket.readyState === 3", timeout=8000)
+        except Exception as exc:
+            state = page.evaluate("() => ({readyState: ws.readyState, wsClosed, normalReconciled, ping: wsPingNonce, age: Date.now() - wsLastMessageAt, banner: !!document.getElementById('connBanner')})")
+            raise AssertionError(f"liveness timeout did not close the unresponsive socket: {state}") from exc
+        page.wait_for_function("() => ws !== window.__oldSocket && ws.readyState === 1 && normalReconciled", timeout=15000)
+        require(page.evaluate("() => window.__marker === 1"), "half-open recovery reloaded the page")
+        require(page.evaluate("() => scene.regions[0].widget") == expected_widget, "scene changed during half-open recovery")
+        page.wait_for_function(
+            "() => (document.querySelector('#ocBanner, #connBanner')?.textContent || '').includes('Review it before retrying')",
+            timeout=5000,
+        )
+        log("silent open socket timed out, went offline, and reconciled in place")
+    finally:
+        page.close()
 
 
 def run(port: int, headed: bool) -> None:
@@ -72,6 +207,8 @@ def run(port: int, headed: bool) -> None:
                     sink = s05a.Sink()
                     with s05a.studio_server(port, root, slots=slots(), tick=0.0, sender=sink) as (base, *_):
                         group_closed(browser, base, errors)
+                        group_accepted_in_flight(browser, base, errors)
+                        group_half_open(browser, base, errors)
                 finally:
                     browser.close()
         finally:
@@ -93,7 +230,7 @@ def main() -> int:
         traceback.print_exc()
         print(f"[acceptance] FAILED: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
-    log("PASSED: closed connection announced, edit refused without an error, page reconnects by reloading")
+    log("PASSED: close and silent-socket loss are announced, edits pause, and the editor reconciles in place")
     return 0
 
 

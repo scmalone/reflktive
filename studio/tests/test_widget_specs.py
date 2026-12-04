@@ -28,6 +28,7 @@ def test_widget_specs_no_longer_define_the_retired_agent_kind():
 def test_default_settings_fill_every_field_of_the_kind():
     assert default_settings("clock") == {
         "format": "12h",
+        "style": "Standard",
         "showSeconds": True,
         "showDate": True,
         "label": "",
@@ -141,6 +142,7 @@ def test_sanitize_settings_drops_unknown_keys_and_fills_missing_ones():
     cleaned = sanitize_settings("clock", {"label": "Kitchen", "bogus": "x"})
     assert cleaned == {
         "format": "12h",
+        "style": "Standard",
         "showSeconds": True,
         "showDate": True,
         "label": "Kitchen",

@@ -6,6 +6,7 @@ subprocess-level tests patch `subprocess.run` to inspect the pinned command
 without running it. Live validation of the real tool is the owner's, per
 the work order.
 """
+import json
 import os
 import subprocess
 from unittest.mock import patch
@@ -43,7 +44,9 @@ def window(window_id, percent=None, resets="2026-09-17T17:00:00Z"):
 
 
 def error_event(result) -> bool:
-    return result == {"kind": "error", "payload": {"message": "quota-axi unavailable"}}
+    return result.get("kind") == "error" and result.get("payload", {}).get("message") in {
+        "quota-axi unavailable", "quota helper could not run", "provider setup incomplete", "usage poll failed",
+    }
 
 
 def test_source_identity_and_cadence_match_the_packet():
@@ -171,13 +174,25 @@ def test_a_missing_binary_fails_closed():
     with patch(
         "studio.sources.usage.subprocess.run", side_effect=FileNotFoundError("nope")
     ):
-        assert error_event(QuotaUsageSource(run_report=_run_quota_axi).poll())
+        result = QuotaUsageSource(run_report=_run_quota_axi).poll()
+        assert error_event(result)
+        assert result["payload"]["message"] == "quota helper could not run"
 
 
 def test_a_nonzero_exit_fails_closed():
     proc = subprocess.CompletedProcess([], 3, stdout=b"", stderr=b"boom")
     with patch("studio.sources.usage.subprocess.run", return_value=proc):
-        assert error_event(QuotaUsageSource(run_report=_run_quota_axi).poll())
+        result = QuotaUsageSource(run_report=_run_quota_axi).poll()
+        assert error_event(result)
+        assert result["payload"]["message"] == "usage poll failed"
+
+
+def test_provider_setup_failures_are_safe_and_actionable():
+    proc = subprocess.CompletedProcess([], 1, stdout=b"", stderr=b"login required token=do-not-expose")
+    with patch("studio.sources.usage.subprocess.run", return_value=proc):
+        result = QuotaUsageSource(run_report=_run_quota_axi).poll()
+    assert result["payload"]["message"] == "provider setup incomplete"
+    assert "do-not-expose" not in json.dumps(result)
 
 
 def test_a_timeout_fails_closed():

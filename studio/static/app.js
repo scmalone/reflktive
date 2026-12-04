@@ -101,6 +101,16 @@ let inspectorScope = 'region';
 // /sources snapshots for the inspector's source row; read-only, refetched at
 // most every SOURCES_REFRESH_MS when a source-bound region is selected.
 let sourceSnapshots = null;
+let sourceSettings = null;
+let sourceSettingsPending = false;
+let sourceSettingsFailed = false;
+let sourceSetupNotice = '';
+let weatherMatches = [];
+let weatherSearchPending = false;
+let weatherSearchNotice = '';
+let sourceDrafts = { weatherQuery: '', weatherPlace: '', weatherLocation: '', sportsEnabled: false, sportsTeams: [], sportsForm: { label: '', sport: '', league: '', team_id: '', abbr: '' }, usageEnabled: false, usageProviders: ['codex', 'claude'], retainExecutable: false };
+let sourceDraftsInitialized = false;
+let sourceDraftsDirty = { weather: false, sports: false, usage: false };
 let sourcesFailed = false;
 let sourcesPending = false;
 let sourcesAt = 0;
@@ -116,6 +126,10 @@ const PREVIEW_REFRESH_MS = 500;
 const preview = { base: '', fingerprint: '', state: null, phase: 'idle', result: null, error: '', seq: 0, timer: null };
 // The picker's current staging record: { media_id, filename }. Never a path.
 let staged = null;
+let videoDecoder = { ready: null, message: 'Check FFmpeg before selecting a clip.' };
+let videoDecoderCheckPending = false;
+let videoSelectionPending = false;
+let videoRequestController = null;
 // Scene-slot storage state, mirrored from the server: { active, selected,
 // saved[4], shapes[4], thumbnails[4] }. `active` is the persisted fallback
 // slot; `selected` is the editor slot (S01-state). "slot" alone already means
@@ -191,42 +205,74 @@ const NORMAL_EVERYDAY = ['weather', 'clock', 'timer', 'photo', 'news', 'sports_s
 const NORMAL_SHELF = [
   { kind: 'weather', label: 'Weather', hint: 'Conditions' },
   { kind: 'clock', label: 'Clock', hint: 'Time and date' },
-  { kind: 'timer', label: 'Timer', hint: 'Countdown' },
+  { kind: 'system_health', label: 'System health', hint: 'Machine status' },
   { kind: 'photo', label: 'Sample photos', hint: 'Bundled collection' },
 ];
 const MAX_FPS_LABEL = 30;
 let ws = null;
 let normalReconnectTimer = null;
+let wsGeneration = 0;
+let wsLastMessageAt = 0;
+let wsPingTimer = null;
+let wsPingTimeout = null;
+let wsPingNonce = null;
+let wsPendingMutations = [];
+let wsMutationUncertain = false;
+let wsUnsavedDraftBeforeDisconnect = false;
+const WS_LIVENESS_IDLE_MS = 10000;
+const WS_LIVENESS_TIMEOUT_MS = 5000;
+const WS_RECONNECT_DELAY_MS = 2000;
 
 function connectWs() {
+  clearTimeout(normalReconnectTimer);
+  normalReconnectTimer = null;
+  const generation = ++wsGeneration;
   const socket = new WebSocket(`ws://${location.host}/ws`);
   ws = socket;
+  wsLastMessageAt = Date.now();
+  wsPingNonce = null;
   socket.onopen = () => {
-    wsClosed = false;
-    if (!debugMode) patchNormalConnection();
+    if (socket !== ws || generation !== wsGeneration) return;
+    wsLastMessageAt = Date.now();
+    startWsLiveness(socket, generation);
   };
   socket.onclose = () => {
-    wsClosed = true;
-    if (!debugMode) {
-      // Keep unfinished input visible. Do not replay commands; reconcile
-      // from the initial payload when the runtime answers again.
-      normalCommitInFlight = null;
-      normalCommitQueue = [];
-      normalStatus.pending = false;
-      normalReconciled = false;
-      normalPendingDebugToggle = false;
-      patchNormalConnection();
-      clearTimeout(normalReconnectTimer);
-      normalReconnectTimer = setTimeout(connectWs, 2000);
-      return;
-    }
-    patchSystem();
-    showConnectionBanner();
-    watchForRuntime();
+    transitionWsOffline(socket, generation);
   };
   socket.onmessage = (event) => {
+    if (socket !== ws || generation !== wsGeneration) return;
     const msg = JSON.parse(event.data);
+    if (msg.type === 'connectionPong') {
+      if (msg.nonce === wsPingNonce) {
+        wsLastMessageAt = Date.now();
+        clearTimeout(wsPingTimeout);
+        wsPingTimeout = null;
+        wsPingNonce = null;
+      }
+      return;
+    }
+    wsLastMessageAt = Date.now();
+    clearTimeout(wsPingTimeout);
+    wsPingTimeout = null;
+    wsPingNonce = null;
+    const authoritative = msg.scene && msg.display && msg.compositionRevision !== undefined;
+    const reconcileUncertainMutation = authoritative && wsMutationUncertain;
+    const lostAdvancedDraft = authoritative && wsUnsavedDraftBeforeDisconnect && msg.dirty === false;
+    if (authoritative && !normalReconciled) {
+      wsClosed = false;
+      removeConnectionBanner();
+    }
     applyMessage(msg);
+    if (authoritative) acknowledgeWsMutations(msg);
+    if (reconcileUncertainMutation) {
+      wsMutationUncertain = false;
+    }
+    if (authoritative) wsUnsavedDraftBeforeDisconnect = false;
+    if (lostAdvancedDraft || reconcileUncertainMutation) {
+      const notice = recoveryNoticeText(lostAdvancedDraft, reconcileUncertainMutation);
+      if (debugMode) showConnectionBanner(notice, 'Dismiss');
+      else normalBanner = { message: notice, action: 'dismiss' };
+    }
     if (msg.op === 'normalCommit' || msg.op === 'normalUndo') handleNormalReply(msg);
     // The truth bar follows every message, not only a `display` transition: a
     // device-only message (a fresh acknowledged frame, with no tier change) or
@@ -240,31 +286,144 @@ function connectWs() {
       patchNormalStatus();
       patchNormalBanner();
     }
+    if (debugMode && authoritative) patchConnectionControls();
   };
+}
+
+function stopWsLiveness() {
+  clearInterval(wsPingTimer);
+  clearTimeout(wsPingTimeout);
+  wsPingTimer = null;
+  wsPingTimeout = null;
+  wsPingNonce = null;
+}
+
+function startWsLiveness(socket, generation) {
+  stopWsLiveness();
+  wsPingTimer = setInterval(() => {
+    if (socket !== ws || generation !== wsGeneration || socket.readyState !== WebSocket.OPEN) return;
+    if (wsPingNonce || Date.now() - wsLastMessageAt < WS_LIVENESS_IDLE_MS) return;
+    const nonce = `${generation}:${Date.now()}`;
+    wsPingNonce = nonce;
+    try {
+      socket.send(JSON.stringify({ type: 'connectionPing', nonce }));
+    } catch (err) {
+      markWsOffline(socket, generation);
+      return;
+    }
+    wsPingTimeout = setTimeout(() => {
+      if (socket !== ws || generation !== wsGeneration || wsPingNonce !== nonce) return;
+      markWsOffline(socket, generation);
+    }, WS_LIVENESS_TIMEOUT_MS);
+  }, 1000);
+}
+
+function markWsOffline(socket, generation) {
+  if (socket !== ws || generation !== wsGeneration) return;
+  transitionWsOffline(socket, generation);
+  try { socket.close(); } catch (err) { /* reconnect timer remains authoritative */ }
+}
+
+function transitionWsOffline(socket, generation) {
+  if (socket !== ws || generation !== wsGeneration) return;
+  const wasOffline = wsClosed && !normalReconciled;
+  stopWsLiveness();
+  wsClosed = true;
+  normalReconciled = false;
+  wsMutationUncertain = wsMutationUncertain || wsPendingMutations.length > 0;
+  wsPendingMutations = [];
+  wsUnsavedDraftBeforeDisconnect = wsUnsavedDraftBeforeDisconnect || dirty;
+  if (!wasOffline) {
+    if (!debugMode) {
+      // Keep unfinished input visible. Do not replay commands; reconcile
+      // from the initial payload when the runtime answers again.
+      normalCommitInFlight = null;
+      normalCommitQueue = [];
+      normalStatus.pending = false;
+      normalPendingDebugToggle = false;
+      patchNormalConnection();
+    } else {
+      showConnectionBanner();
+      patchConnectionControls();
+    }
+    patchSystem();
+  }
+  if (normalReconnectTimer !== null) return;
+  normalReconnectTimer = setTimeout(() => {
+    normalReconnectTimer = null;
+    connectWs();
+  }, WS_RECONNECT_DELAY_MS);
+}
+
+function acknowledgeWsMutations(msg) {
+  if (!wsPendingMutations.length) return;
+  const revision = Number.isInteger(msg.compositionRevision) ? msg.compositionRevision : null;
+  const dirtyChanged = typeof msg.dirty === 'boolean' && msg.dirty !== undefined;
+  const index = wsPendingMutations.findIndex(pending => {
+    if (pending.kind === 'normal') {
+      return (msg.op === 'normalCommit' || msg.op === 'normalUndo') && msg.opId === pending.opId;
+    }
+    if (msg.op === pending.type && msg.error) return true;
+    if (revision !== null && revision > pending.baseRevision) return true;
+    if (dirtyChanged && pending.baseDirty && msg.dirty === false
+      && ['saveScene', 'discardScene'].includes(pending.type)) return true;
+    if (pending.type === 'selectSceneSlot' && msg.sceneSlots
+      && msg.sceneSlots.selected !== pending.baseSelectedSlot) return true;
+    return false;
+  });
+  if (index >= 0) wsPendingMutations.splice(index, 1);
+}
+
+function recoveryNoticeText(lostDraft, uncertainMutation) {
+  const notices = [];
+  if (lostDraft) notices.push('Studio restored the saved scene. Advanced changes that were not saved before the disconnect are unavailable.');
+  if (uncertainMutation) notices.push('Studio’s current scene is shown. Review it before retrying the last change.');
+  return `Reconnected. ${notices.join(' ')}`;
+}
+
+function removeConnectionBanner() {
+  document.getElementById('connBanner')?.remove();
+}
+
+function patchConnectionControls() {
+  const paused = wsClosed || !normalReconciled;
+  document.body.classList.toggle('connection-offline', paused);
+  document.querySelectorAll('button, select, input[type="checkbox"], input[type="radio"]').forEach(el => {
+    if (el.id === 'debugSwitch' || el.id === 'connReload' || el.dataset.connectionSafe === '1') return;
+    if (paused) {
+      if (el.dataset.wsWasDisabled === undefined) el.dataset.wsWasDisabled = el.disabled ? '1' : '0';
+      el.disabled = true;
+    } else if (el.dataset.wsWasDisabled !== undefined) {
+      el.disabled = el.dataset.wsWasDisabled === '1';
+      delete el.dataset.wsWasDisabled;
+    }
+  });
 }
 
 // A Studio restart closes every open page's websocket. In Debug, say so in
 // words and bring the page back by itself once the runtime answers. Normal
 // mode keeps its input and reconnects in place.
-function showConnectionBanner() {
+function showConnectionBanner(message = 'Lost the connection to Studio, so edits cannot be sent. Reconnecting when Studio answers.', buttonLabel = 'Reload') {
   if (document.getElementById('connBanner')) return;
   const banner = document.createElement('div');
   banner.id = 'connBanner';
   banner.className = 'conn-banner';
   banner.setAttribute('role', 'alert');
-  banner.innerHTML = '<span>Lost the connection to Studio, so edits cannot be sent. Reconnecting when Studio answers.</span><button type="button" id="connReload">Reload</button>';
+  banner.innerHTML = `<span>${escapeHTML(message)}</span><button type="button" id="connReload" data-connection-safe="1">${escapeHTML(buttonLabel)}</button>`;
   document.body.prepend(banner);
-  document.getElementById('connReload').onclick = () => location.reload();
-}
-
-function watchForRuntime() {
-  setInterval(() => {
-    if (!debugMode) return;
-    fetch('/api/status', { cache: 'no-store' }).then(r => { if (r.ok) location.reload(); }).catch(() => {});
-  }, 2000);
+  document.getElementById('connReload').onclick = buttonLabel === 'Reload' ? () => location.reload() : removeConnectionBanner;
 }
 
 function sendOp(op) {
+  if (wsClosed || !normalReconciled) {
+    if (!debugMode) {
+      normalBanner = { message: 'Studio is offline. This change was not sent; review it and retry after the editor reconnects.', action: 'dismiss' };
+      patchNormalBanner();
+    } else {
+      showConnectionBanner();
+    }
+    return;
+  }
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     if (!debugMode) {
       normalBanner = { message: 'Reconnecting to Studio. This change was not sent.', action: 'dismiss' };
@@ -274,6 +433,10 @@ function sendOp(op) {
     }
     return;
   }
+  wsPendingMutations.push({
+    kind: 'advanced', type: op.type, baseRevision: normalRevision,
+    baseDirty: dirty, baseSelectedSlot: sceneSlots.selected,
+  });
   ws.send(JSON.stringify(op));
 }
 
@@ -281,7 +444,7 @@ connectWs();
 
 function applyMessage(msg) {
   const incomingRevision = msg.compositionRevision;
-  const staleState = incomingRevision !== undefined && incomingRevision < normalRevision;
+  const staleState = normalReconciled && incomingRevision !== undefined && incomingRevision < normalRevision;
   if (incomingRevision !== undefined && incomingRevision > normalRevision) {
     normalRevision = incomingRevision;
   }
@@ -1940,11 +2103,20 @@ function videoFieldsHTML() {
   const chosen = staged ? escapeHTML(staged.filename) : (video.filename ? escapeHTML(video.filename) : 'No file selected');
   const detail = video.message || (active ? video.state : 'Stopped');
   return `
-    <div class="field"><label>Video file</label><input id="videoFile" type="file" accept="video/*" ${active ? 'disabled' : ''}></div>
+    ${videoReadinessHTML()}
+    <div class="field"><label>Video file</label><input id="videoFile" type="file" accept="video/*" ${active || videoSelectionPending || videoDecoder.ready !== true ? 'disabled' : ''}></div>
     <div class="field" id="videoChosen">${chosen}</div>
-    <div class="field video-buttons"><button id="startVideo" ${active || !staged ? 'disabled' : ''}>Play</button><button id="stopVideo" ${active ? '' : 'disabled'}>Stop</button></div>
+    ${videoSelectionPending ? '<div class="field"><button id="cancelVideoSelection" type="button">Cancel</button></div>' : ''}
+    <div class="field video-buttons"><button id="startVideo" ${active || videoSelectionPending || !staged ? 'disabled' : ''}>Play</button><button id="stopVideo" ${active ? '' : 'disabled'}>Stop</button></div>
     <div class="field" id="videoStatus">${escapeHTML(detail)}</div>
   `;
+}
+
+function videoReadinessHTML() {
+  const state = videoDecoder.ready === true ? 'ready' : videoDecoder.ready === false ? 'unavailable' : 'checking';
+  const message = videoDecoderCheckPending ? 'Checking FFmpeg…' : videoDecoder.message;
+  return `<div class="field" id="videoDecoderStatus" data-state="${state}" role="status">${escapeHTML(message)}</div>
+    <div class="field"><button id="recheckVideoDecoder" type="button" ${videoDecoderCheckPending ? 'disabled' : ''}>${videoDecoder.ready === true ? 'Recheck FFmpeg' : 'Check FFmpeg'}</button></div>`;
 }
 
 // --- Timer controls (U23) ----------------------------------------------------
@@ -2303,11 +2475,36 @@ function loadSources() {
 // S08: the Sources space refreshes on the same cadence as the inspector row.
 function ensureSourcesSpace() {
   if (activeSpace !== 'sources' || sourcesPending) return;
+  loadSourceSettings();
   if (Date.now() - sourcesAt < SOURCES_REFRESH_MS) return;
   loadSources();
 }
 
 setInterval(ensureSourcesSpace, 2000);
+
+function loadSourceSettings() {
+  if (sourceSettingsPending || (sourceSettings && Date.now() - sourceSettingsAt < SOURCES_REFRESH_MS)) return;
+  const seq = ++sourceSettingsSeq;
+  sourceSettingsPending = true;
+  sourceSettingsAt = Date.now();
+  fetch('/source-settings').then(response => {
+    if (!response.ok) throw new Error('settings unavailable');
+    return response.json();
+  }).then(payload => {
+    if (seq !== sourceSettingsSeq) return;
+    sourceSettings = payload;
+    sourceSettingsFailed = false;
+  }).catch(() => {
+    if (seq === sourceSettingsSeq) sourceSettingsFailed = true;
+  }).finally(() => {
+    if (seq !== sourceSettingsSeq) return;
+    sourceSettingsPending = false;
+    if (activeSpace === 'sources') renderSourcesKeepingFocus();
+  });
+}
+
+let sourceSettingsSeq = 0;
+let sourceSettingsAt = 0;
 
 // --- S08: the Sources space ------------------------------------------------
 // Read-only. Every field comes from /sources (state, updated_at, last_kind,
@@ -2381,6 +2578,74 @@ function sourceCardHTML(id, snapshot, consumers) {
     <div class="source-meta">${updated}${kind}</div>${reason}${used}${fields}</li>`;
 }
 
+function setupWeatherHTML() {
+  const weather = sourceSettings && sourceSettings.weather ? sourceSettings.weather : {};
+  const currentPlace = weather.configured ? weather.place : 'Not configured';
+  const matches = weatherMatches.map((match, index) => `<button type="button" class="source-match" data-weather-match="${index}">${escapeHTML(match.place)} <span>${escapeHTML(match.location)}</span></button>`).join('');
+  return `<section class="source-setup-card" aria-labelledby="weather-setup-title">
+    <h2 id="weather-setup-title">Weather</h2><p class="behavior-note">${escapeHTML(currentPlace)}. Weather uses Open-Meteo and refreshes at most hourly.</p>
+    <label for="weatherPlaceSearch">City or ZIP code</label><div class="source-form-row"><input id="weatherPlaceSearch" maxlength="80" autocomplete="off" value="${escapeHTML(sourceDrafts.weatherQuery)}"><button type="button" data-weather-search ${weatherSearchPending ? 'disabled' : ''}>${weatherSearchPending ? 'Searching…' : 'Find places'}</button></div>
+    <p class="behavior-note">Search runs only when you select Find places. The text you enter is sent to Open-Meteo for this lookup. ${matches ? 'Choose the matching city below.' : escapeHTML(weatherSearchNotice)}</p>
+    ${matches ? `<div class="source-match-list">${matches}</div>` : ''}
+    <label for="weatherPlace">Display label</label><input id="weatherPlace" maxlength="80" value="${escapeHTML(sourceDrafts.weatherPlace)}">
+    <label for="weatherLocation">Coordinates (latitude, longitude)</label><input id="weatherLocation" maxlength="48" placeholder="30.2672,-97.7431" value="${escapeHTML(sourceDrafts.weatherLocation)}">
+    <p class="behavior-note">You can enter coordinates directly when lookup is unavailable.</p>
+    <button type="button" data-save-source="weather">Save weather</button>
+    <p class="behavior-note source-credit">Geocoding by <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener">Open-Meteo</a>, using GeoNames under <a href="https://open-meteo.com/en/licence" target="_blank" rel="noopener">CC BY 4.0</a>. Review <a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">Open-Meteo terms</a>.</p>
+  </section>`;
+}
+
+function setupSportsHTML() {
+  const rows = sourceDrafts.sportsTeams.map((team, index) => `<li><span>${escapeHTML(team.label)} · ${escapeHTML(team.sport)}/${escapeHTML(team.league)} · ${escapeHTML(team.abbr)}</span><button type="button" data-remove-team="${index}" aria-label="Remove ${escapeHTML(team.label)}">Remove</button></li>`).join('');
+  return `<section class="source-setup-card" aria-labelledby="sports-setup-title">
+    <h2 id="sports-setup-title">Sports scores</h2><p class="behavior-note">Optional. Uses ESPN's public scoreboard identifiers. When off, Studio sends no sports requests.</p>
+    <label class="source-check"><input id="sportsEnabled" type="checkbox" ${sourceDrafts.sportsEnabled ? 'checked' : ''}> Enable followed teams</label>
+    <ul class="source-team-list">${rows || '<li>No teams added.</li>'}</ul>
+    <div class="source-team-fields"><label for="teamLabel">Team name</label><input id="teamLabel" maxlength="80" placeholder="Austin FC" value="${escapeHTML(sourceDrafts.sportsForm.label)}">
+      <label for="teamSport">Sport</label><input id="teamSport" maxlength="64" placeholder="soccer" value="${escapeHTML(sourceDrafts.sportsForm.sport)}">
+      <label for="teamLeague">League</label><input id="teamLeague" maxlength="64" placeholder="usa.1" value="${escapeHTML(sourceDrafts.sportsForm.league)}">
+      <label for="teamId">ESPN team ID</label><input id="teamId" maxlength="64" placeholder="20906" value="${escapeHTML(sourceDrafts.sportsForm.team_id)}">
+      <label for="teamAbbr">Abbreviation</label><input id="teamAbbr" maxlength="64" placeholder="ATX" value="${escapeHTML(sourceDrafts.sportsForm.abbr)}">
+      <button type="button" data-add-team>Add team</button></div>
+    <button type="button" data-save-source="sports">Save sports</button>
+  </section>`;
+}
+
+function setupUsageHTML() {
+  const usage = sourceSettings && sourceSettings.usage ? sourceSettings.usage : {};
+  const state = usage.incomplete ? 'Provider setup is incomplete.' : usage.enabled ? 'Configured.' : 'Off.';
+  return `<section class="source-setup-card" aria-labelledby="usage-setup-title">
+    <h2 id="usage-setup-title">AI usage</h2><p class="behavior-note">${state} Optional; uses your existing quota helper without refreshing credentials.</p>
+    <label class="source-check"><input id="usageEnabled" type="checkbox" ${sourceDrafts.usageEnabled ? 'checked' : ''}> Enable usage</label>
+    <fieldset><legend>Providers</legend><label class="source-check"><input type="checkbox" data-usage-provider="codex" ${sourceDrafts.usageProviders.includes('codex') ? 'checked' : ''}> Codex</label><label class="source-check"><input type="checkbox" data-usage-provider="claude" ${sourceDrafts.usageProviders.includes('claude') ? 'checked' : ''}> Claude</label></fieldset>
+    <p class="behavior-note">The existing quota helper command stays in local source settings. Reflktive never sends the command path from this page.</p>
+    <button type="button" data-save-source="usage">Save usage</button>
+  </section>`;
+}
+
+function setupSourcesHTML() {
+  if (sourceSettingsPending && !sourceSettings) return '<p class="behavior-note" role="status">Loading source setup…</p>';
+  if (sourceSettingsFailed && !sourceSettings) return '<p class="behavior-note" role="status">Source setup could not be loaded. Retry by reopening Sources.</p>';
+  if (!sourceSettings) return '';
+  if (!sourceDraftsInitialized) {
+    const weather = sourceSettings.weather || {};
+    const sports = sourceSettings.sports || {};
+    const usage = sourceSettings.usage || {};
+    sourceDrafts.weatherPlace = weather.place || '';
+    sourceDrafts.weatherLocation = weather.location || '';
+    sourceDrafts.sportsEnabled = !!sports.enabled;
+    sourceDrafts.sportsTeams = Array.isArray(sports.teams) ? sports.teams.slice() : [];
+    sourceDrafts.usageEnabled = !!usage.enabled;
+    sourceDrafts.usageProviders = usage.providers && usage.providers.length ? usage.providers.slice() : ['codex', 'claude'];
+    sourceDrafts.retainExecutable = !!usage.custom_executable;
+    sourceDraftsInitialized = true;
+  }
+  const notice = sourceSetupNotice ? `<p class="source-setup-notice" role="status">${escapeHTML(sourceSetupNotice)}</p>` : '';
+  const paused = wsClosed || !normalReconciled;
+  const pauseNote = paused ? '<p class="source-setup-notice" role="status">Source changes are paused until Studio reconnects and sends current state.</p>' : '';
+  return `<section class="source-setup" aria-labelledby="source-setup-title"><h2 id="source-setup-title">Set up sources</h2>${pauseNote}${notice}${setupWeatherHTML()}${setupSportsHTML()}${setupUsageHTML()}</section>`;
+}
+
 function sourcesViewHTML() {
   let body;
   if (sourcesFailed && !sourceSnapshots) {
@@ -2401,7 +2666,7 @@ function sourcesViewHTML() {
     const whyNote = whyFailed ? '<p class="behavior-note">What the display reads could not be loaded, so only the draft is listed as a consumer.</p>' : '';
     body = `${banner}${whyNote}${ids.length ? `<ul class="source-list">${cards}</ul>` : '<p class="behavior-note">No sources have reported yet.</p>'}${unbound}
       <p class="behavior-note">Draft is the scene being edited; On the display lists the scene Studio has chosen to show. It does not confirm what is on the physical panel. Other saved scenes are not listed because the runtime reports only their layout.</p>
-      <p class="behavior-note">Provider and refresh schedule are not reported by sources, so they are not shown. Studio polls its sources itself; there is nothing to retry or configure here.</p>`;
+      <p class="behavior-note">Studio polls enabled sources itself. Save a source below to apply its validated settings and request one fresh poll.</p>${setupSourcesHTML()}`;
   }
   return `<main class="behavior-view sources-view" aria-label="Sources">
     <div class="behavior-inner" data-space-view="sources">
@@ -2435,10 +2700,17 @@ function renderSourcesKeepingFocus() {
   const keep = card ? card.dataset.sourceId : null;
   const summary = active && active.tagName === 'SUMMARY' && active.parentElement ? active.parentElement.dataset.sourceDetails : null;
   const focusId = active && active.id ? active.id : null;
+  const selectionStart = active && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+  const selectionEnd = active && typeof active.selectionEnd === 'number' ? active.selectionEnd : null;
   const space = active && active.closest ? active.closest('[data-space-go]') : null;
   const spaceGo = space ? space.dataset.spaceGo : null;
   render();
-  if (focusId && document.getElementById(focusId)) { document.getElementById(focusId).focus(); return; }
+  if (focusId && document.getElementById(focusId)) {
+    const target = document.getElementById(focusId);
+    target.focus();
+    if (selectionStart !== null && typeof target.setSelectionRange === 'function') target.setSelectionRange(selectionStart, selectionEnd);
+    return;
+  }
   if (spaceGo) { document.querySelector(`[data-space-go="${spaceGo}"]`)?.focus(); return; }
   if (summary) { document.querySelector(`[data-source-details="${summary}"] summary`)?.focus(); return; }
   if (keep !== null) {
@@ -2448,6 +2720,8 @@ function renderSourcesKeepingFocus() {
 }
 
 function wireSources() {
+  const mutationsPaused = wsClosed || !normalReconciled;
+  document.querySelectorAll('.source-setup-card [data-weather-search], .source-setup-card [data-add-team], .source-setup-card [data-remove-team], .source-setup-card [data-save-source]').forEach(button => { button.disabled = mutationsPaused; });
   document.querySelectorAll('[data-goto-source]').forEach(button => {
     button.onclick = () => gotoSource(button.dataset.gotoSource);
   });
@@ -2455,6 +2729,119 @@ function wireSources() {
     details.ontoggle = () => {
       if (details.open) openSourceDetails.add(details.dataset.sourceDetails);
       else openSourceDetails.delete(details.dataset.sourceDetails);
+    };
+  });
+  const search = document.querySelector('[data-weather-search]');
+  if (search) search.onclick = () => {
+    if (wsClosed || !normalReconciled) return;
+    const input = document.getElementById('weatherPlaceSearch');
+    sourceDrafts.weatherQuery = input ? input.value : '';
+    weatherSearchPending = true;
+    weatherSearchNotice = '';
+    renderSourcesKeepingFocus();
+    fetch(`/source-settings/weather/search?q=${encodeURIComponent(sourceDrafts.weatherQuery)}`).then(async response => {
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || 'Place lookup failed. Enter coordinates instead.');
+      weatherMatches = Array.isArray(payload.matches) ? payload.matches : [];
+      weatherSearchNotice = weatherMatches.length ? '' : 'No matches found. Enter coordinates directly.';
+    }).catch(error => { weatherMatches = []; weatherSearchNotice = error.message || 'Place lookup failed. Enter coordinates instead.'; }).finally(() => {
+      weatherSearchPending = false;
+      renderSourcesKeepingFocus();
+    });
+  };
+  document.querySelectorAll('[data-weather-match]').forEach(button => {
+    button.onclick = () => {
+      const match = weatherMatches[Number(button.dataset.weatherMatch)];
+      if (!match) return;
+      sourceDrafts.weatherPlace = match.place;
+      sourceDrafts.weatherLocation = match.location;
+      sourceDraftsDirty.weather = true;
+      weatherMatches = [];
+      renderSourcesKeepingFocus();
+    };
+  });
+  ['weatherPlaceSearch', 'weatherPlace', 'weatherLocation'].forEach(id => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.oninput = () => {
+      sourceDraftsDirty.weather = true;
+      if (id === 'weatherPlaceSearch') sourceDrafts.weatherQuery = input.value;
+      if (id === 'weatherPlace') sourceDrafts.weatherPlace = input.value;
+      if (id === 'weatherLocation') sourceDrafts.weatherLocation = input.value;
+    };
+  });
+  const sportsEnabled = document.getElementById('sportsEnabled');
+  if (sportsEnabled) sportsEnabled.onchange = () => { sourceDrafts.sportsEnabled = sportsEnabled.checked; sourceDraftsDirty.sports = true; };
+  const addTeam = document.querySelector('[data-add-team]');
+  ['teamLabel', 'teamSport', 'teamLeague', 'teamId', 'teamAbbr'].forEach((id, index) => {
+    const input = document.getElementById(id);
+    if (!input) return;
+    const key = ['label', 'sport', 'league', 'team_id', 'abbr'][index];
+    input.oninput = () => { sourceDrafts.sportsForm[key] = input.value; sourceDraftsDirty.sports = true; };
+  });
+  if (addTeam) addTeam.onclick = () => {
+    if (wsClosed || !normalReconciled) return;
+    const value = id => (document.getElementById(id)?.value || '').trim();
+    const label = value('teamLabel'); const sport = value('teamSport'); const league = value('teamLeague'); const team_id = value('teamId'); const abbr = value('teamAbbr');
+    if (!label || !sport || !league || !team_id || !abbr || sourceDrafts.sportsTeams.length >= 32) {
+      sourceSetupNotice = 'Enter all five team fields. Up to 32 teams are supported.';
+    } else {
+      const keyBase = `${abbr}-${team_id}`.toLowerCase().replace(/[^a-z0-9_.-]/g, '-').slice(0, 64);
+      sourceDrafts.sportsTeams.push({ key: keyBase, label, sport, league, team_id, abbr, goal_toasts: false, final_toasts: false });
+      sourceDrafts.sportsForm = { label: '', sport: '', league: '', team_id: '', abbr: '' };
+      sourceDraftsDirty.sports = true;
+      sourceSetupNotice = '';
+    }
+    renderSourcesKeepingFocus();
+  };
+  document.querySelectorAll('[data-remove-team]').forEach(button => {
+    button.onclick = () => { sourceDrafts.sportsTeams.splice(Number(button.dataset.removeTeam), 1); sourceDraftsDirty.sports = true; renderSourcesKeepingFocus(); };
+  });
+  document.querySelectorAll('[data-usage-provider]').forEach(input => {
+    input.onchange = () => {
+      const provider = input.dataset.usageProvider;
+      sourceDrafts.usageProviders = input.checked ? [...new Set([...sourceDrafts.usageProviders, provider])] : sourceDrafts.usageProviders.filter(item => item !== provider);
+      sourceDraftsDirty.usage = true;
+    };
+  });
+  const usageEnabled = document.getElementById('usageEnabled');
+  if (usageEnabled) usageEnabled.onchange = () => { sourceDrafts.usageEnabled = usageEnabled.checked; sourceDraftsDirty.usage = true; };
+  document.querySelectorAll('[data-save-source]').forEach(button => {
+    button.onclick = async () => {
+      if (wsClosed || !normalReconciled) return;
+      const section = button.dataset.saveSource;
+      sourceSetupNotice = '';
+      let value;
+      if (section === 'weather') {
+        sourceDrafts.weatherPlace = document.getElementById('weatherPlace')?.value.trim() || '';
+        sourceDrafts.weatherLocation = document.getElementById('weatherLocation')?.value.trim() || '';
+        value = { location: sourceDrafts.weatherLocation, place: sourceDrafts.weatherPlace };
+      } else if (section === 'sports') {
+        value = { enabled: sourceDrafts.sportsEnabled, teams: sourceDrafts.sportsTeams };
+      } else {
+        value = { enabled: sourceDrafts.usageEnabled, providers: sourceDrafts.usageProviders };
+        if (sourceSettings?.usage?.custom_executable) value.retain_executable = true;
+      }
+      button.disabled = true;
+      try {
+        const response = await fetch(`/source-settings/${section}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.detail || 'Settings could not be saved.');
+        sourceDraftsDirty[section] = false;
+        sourceSetupNotice = 'Saved. A fresh poll was requested; source status will update when it completes.';
+        sourceSettings = null;
+        sourceSettingsAt = 0;
+        sourceSettingsPending = false;
+        sourceSettingsFailed = false;
+        loadSourceSettings();
+        sourcesAt = 0;
+        loadSources();
+      } catch (error) {
+        sourceSetupNotice = error.message || 'Settings could not be saved.';
+      } finally {
+        button.disabled = false;
+        renderSourcesKeepingFocus();
+      }
     };
   });
   focusSourceCard();
@@ -2473,7 +2860,8 @@ function systemStageHTML(name, title, state, claim, evidence) {
     <p class="system-claim">${escapeHTML(claim)}</p><p class="system-evidence">Evidence: ${escapeHTML(evidence)}</p></li>`;
 }
 const SYSTEM_STATE_LABELS = {
-  ok: 'Reported', attached: 'Sender attached', none: 'Not applicable', error: 'Failed', stale: 'Out of date',
+  ok: 'Reported', attached: 'Sender attached', attempting: 'Connecting',
+  retrying: 'Retrying', none: 'Not applicable', error: 'Failed', stale: 'Out of date',
   retained: 'Old frame', unobservable: 'Not observable', unknown: 'Unknown',
 };
 
@@ -2513,6 +2901,14 @@ function systemStages() {
     stages.push(systemStageHTML('ack', 'Sender acknowledgment', 'retained', ackAt
       ? `The last acknowledged frame was at ${ackText}, before the failure. The panel may still hold that old frame; it is not a new success.`
       : 'No frame was ever acknowledged.', 'runtime device.last_acknowledged_at_epoch'));
+  } else if (device.state === 'connecting' || device.state === 'retrying') {
+    const retrying = device.state === 'retrying';
+    stages.push(systemStageHTML('send', 'Send attempt', retrying ? 'retrying' : 'attempting',
+      device.message || (retrying ? 'Studio will retry in the background.' : 'Studio is waiting for the panel connection.'),
+      'runtime device.state and device.message'));
+    stages.push(systemStageHTML('ack', 'Sender acknowledgment', ackAt ? 'retained' : 'none', ackAt
+      ? `The last acknowledged frame was at ${ackText}; connection recovery still needs a fresh acknowledgment.`
+      : 'No frame has been acknowledged yet.', 'runtime device.last_acknowledged_at_epoch'));
   } else {
     stages.push(systemStageHTML('send', 'Send attempt', 'unknown', 'The runtime reported no device state.', 'runtime device.state (absent)'));
     stages.push(systemStageHTML('ack', 'Sender acknowledgment', 'unknown', 'Delivery is unknown.', 'runtime device.state (absent)'));
@@ -2530,9 +2926,14 @@ function systemFactHTML(name, label, state, text) {
 function systemFacts() {
   const facts = [];
   facts.push(systemFactHTML('identity', 'Panel identity', 'unavailable', 'Not reported by the runtime.'));
-  const connection = { connected: 'Connected', 'preview-only': 'No panel (preview only)', error: `Error: ${device.message || 'no reason given'}` }[device.state] || 'Unknown';
+  const connection = {
+    connected: 'Acknowledged output', connecting: 'Connecting',
+    retrying: device.message || 'Retrying', 'preview-only': 'No panel (preview only)',
+    error: `Error: ${device.message || 'no reason given'}`,
+  }[device.state] || 'Unknown';
   facts.push(systemFactHTML('panel', 'Panel connection', device.state || 'unknown', connection));
-  facts.push(systemFactHTML('output', 'Output size', 'known', 'Studio renders 1280 × 480. This is Studio’s output size, not a reading from the panel.'));
+  const canvas = scene?.canvas || { width: 1280, height: 480 };
+  facts.push(systemFactHTML('output', 'Output size', 'known', `Studio renders ${canvas.width} × ${canvas.height}. This is Studio’s output size, not a reading from the panel.`));
   facts.push(systemFactHTML('send-time', 'Send time', 'unavailable', 'Not reported. The runtime reports acknowledgment times, not how long a send took.'));
   facts.push(systemFactHTML('live', 'Live animation', live.active ? 'active' : 'off',
     live.active ? `On: ${Number(live.measured_fps || 0).toFixed(1)} of ${live.target_fps} frames per second acknowledged.` : 'Off.'));
@@ -2616,9 +3017,11 @@ function videoFieldHTML() {
   const detail = video.message || (active ? `${video.state} at ${video.fps || MAX_FPS_LABEL} fps` : 'Stopped');
   return `
     <h2>Video</h2>
-    <div class="field"><label>Local video file</label><input id="videoFile" type="file" accept="video/*" ${active ? 'disabled' : ''}></div>
+    ${videoReadinessHTML()}
+    <div class="field"><label>Local video file</label><input id="videoFile" type="file" accept="video/*" ${active || videoSelectionPending || videoDecoder.ready !== true ? 'disabled' : ''}></div>
     <div class="field" id="videoChosen">${chosen}</div>
-    <div class="field"><button id="startVideo" ${active || !staged ? 'disabled' : ''}>Play at 30 fps</button><button id="stopVideo" ${active ? '' : 'disabled'}>Stop video</button></div>
+    ${videoSelectionPending ? '<div class="field"><button id="cancelVideoSelection" type="button">Cancel</button></div>' : ''}
+    <div class="field"><button id="startVideo" ${active || videoSelectionPending || !staged ? 'disabled' : ''}>Play at 30 fps</button><button id="stopVideo" ${active ? '' : 'disabled'}>Stop video</button></div>
     <div class="field" id="videoStatus">${escapeHTML(detail)}</div>
   `;
 }
@@ -2627,6 +3030,8 @@ function videoFieldHTML() {
 function deviceStatusHTML() {
   const states = {
     'preview-only': { label: 'Preview only', color: '#8b96a5' },
+    connecting: { label: 'Connecting to panel', color: '#d29922' },
+    retrying: { label: device.message || 'Retrying panel connection', color: '#d29922' },
     connected: { label: 'Panel connected', color: '#3fb950' },
     error: { label: device.message || 'Panel error', color: '#f85149' },
   };
@@ -2642,6 +3047,8 @@ function liveStatusText() {
 function consoleDeviceStatusHTML() {
   const states = {
     'preview-only': { label: 'Preview only', color: '#86868b' },
+    connecting: { label: 'Connecting to display', color: '#c97a00' },
+    retrying: { label: device.message || 'Retrying display connection', color: '#c97a00' },
     connected: { label: 'Display connected', color: '#34c759' },
     error: { label: device.message || 'Panel error', color: '#ff3b30' },
   };
@@ -2722,25 +3129,66 @@ function wireInterruptStrip() {
 }
 
 async function stageSelectedFile(file) {
+  videoSelectionPending = true;
+  videoRequestController = new AbortController();
+  const controller = videoRequestController;
+  video = { state: 'checking', message: 'Checking the clip and its first frame…' };
+  render();
   const body = new FormData();
   body.append('file', file);
   try {
-    const response = await fetch('/video-source', { method: 'POST', body });
+    const response = await fetch('/video-source', { method: 'POST', body, signal: controller.signal });
+    if (videoRequestController !== controller) return;
     if (!response.ok) {
       const problem = await response.json().catch(() => ({}));
       staged = null;
       video = { ...video, state: 'error', message: problem.detail || `could not stage the file (${response.status})` };
-      render();
-      return;
+    } else {
+      staged = await response.json();
+      video = { state: 'stopped' };
     }
-    staged = await response.json();
-    video = { state: 'stopped' };
-    render();
   } catch (err) {
+    if (videoRequestController !== controller || err?.name === 'AbortError') return;
     staged = null;
-    video = { ...video, state: 'error', message: `could not stage the file: ${err}` };
+    video = { ...video, state: 'error', message: 'Could not check this clip. Check the connection and choose it again.' };
+  } finally {
+    if (videoRequestController === controller) {
+      videoRequestController = null;
+      videoSelectionPending = false;
+      render();
+    }
+  }
+}
+
+async function refreshVideoDecoder() {
+  if (videoDecoderCheckPending) return;
+  videoDecoderCheckPending = true;
+  render();
+  try {
+    const response = await fetch('/video-readiness', { cache: 'no-store' });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error('The decoder check could not reach Studio.');
+    videoDecoder = { ready: result.ready === true, message: result.message || 'FFmpeg is unavailable. Check STUDIO_FFMPEG and recheck.' };
+  } catch (_) {
+    videoDecoder = { ready: false, message: 'Could not check FFmpeg. Check the Studio connection and recheck.' };
+  } finally {
+    videoDecoderCheckPending = false;
     render();
   }
+}
+
+async function cancelVideoSelection() {
+  const controller = videoRequestController;
+  videoRequestController = null;
+  videoSelectionPending = true;
+  staged = null;
+  video = { state: 'checking', message: 'Cancelling the clip check…' };
+  if (controller) controller.abort();
+  render();
+  await fetch('/video-cancel', { method: 'POST' }).catch(() => {});
+  videoSelectionPending = false;
+  video = { state: 'stopped' };
+  render();
 }
 
 // S05b: the four spaces. Only Studio exists; the others are planned and are
@@ -3012,6 +3460,12 @@ function normalStatusModel() {
   }
   if (state === 'preview-only') {
     return { state: 'warning', text: 'Preview only', detail: 'Edits save automatically.' };
+  }
+  if (state === 'connecting') {
+    return { state: 'pending', text: 'Connecting to display', detail: device.message || 'Waiting for the first frame acknowledgment.' };
+  }
+  if (state === 'retrying') {
+    return { state: 'error', text: 'Retrying display connection', detail: device.message || 'The latest scene will be sent after reconnecting.' };
   }
   if (state === 'error') {
     return { state: 'error', text: 'Display disconnected', detail: device.message || 'Delivery unknown.' };
@@ -3285,6 +3739,7 @@ function normalClockPanel(index) {
     </div>
     <div>
       <div class="oc-section-name">Appearance</div>
+      ${normalSettingsField(index, 'style')}
       ${normalSettingsField(index, 'label')}
       ${normalSettingsField(index, 'size')}
     </div>
@@ -3372,7 +3827,7 @@ function normalMoreHTML(index, region, spec) {
 
 function normalEssentialKeys(widget) {
   if (widget === 'weather') return ['template', 'animation', 'showWind'];
-  if (widget === 'clock') return ['format', 'showSeconds', 'showDate', 'label', 'size'];
+  if (widget === 'clock') return ['format', 'showSeconds', 'showDate', 'style', 'label', 'size'];
   if (widget === 'timer') return ['minutes', 'label'];
   if (widget === 'photo') return [];
   const spec = widgetSpecs && widgetSpecs[widget];
@@ -3570,7 +4025,7 @@ function normalEnqueue(payload, meta = {}) {
 }
 
 function normalSend(payload, meta) {
-  if (!ws || ws.readyState !== WebSocket.OPEN) {
+  if (wsClosed || !normalReconciled || !ws || ws.readyState !== WebSocket.OPEN) {
     normalBanner = { message: 'Reconnecting to Studio. This change was not sent.', action: 'dismiss' };
     patchNormalBanner();
     return;
@@ -3579,6 +4034,7 @@ function normalSend(payload, meta) {
   normalCommitInFlight = { opId: payload.opId, meta, payload };
   normalStatus.pending = true;
   normalBanner = null;
+  wsPendingMutations.push({ kind: 'normal', opId: payload.opId });
   ws.send(JSON.stringify(payload));
   patchNormalStatus();
   patchNormalBanner();
@@ -3591,7 +4047,7 @@ function normalProcessQueue() {
 }
 
 function normalCommit(op, meta = {}) {
-  if (!ws || ws.readyState !== WebSocket.OPEN) {
+  if (wsClosed || !normalReconciled || !ws || ws.readyState !== WebSocket.OPEN) {
     normalBanner = { message: 'Reconnecting to Studio. This change was not sent.', action: 'dismiss' };
     patchNormalBanner();
     return false;
@@ -3888,15 +4344,16 @@ function normalSelectRegion(index) {
 }
 
 function normalPickWidget(kind, fromShelf = false) {
+  if (fromShelf && kind === 'photo') { normalPlaceWidget(kind, 'center', true); return; }
   const targets = normalPlacementTargets(fromShelf);
   if (targets.length > 1) {
-    normalPlacement = { kind };
+    normalPlacement = { kind, fromShelf };
     normalShellKeyValue = null;
     renderNormal();
     document.querySelector('[data-oc-place]')?.focus();
     return;
   }
-  normalPlaceWidget(kind, targets[0]);
+  normalPlaceWidget(kind, targets[0], fromShelf);
 }
 
 function normalApplyPlacement(op, target) {
@@ -3909,10 +4366,11 @@ function normalApplyPlacement(op, target) {
   normalCommit(op, {});
 }
 
-function normalPlaceWidget(widget, target) {
+function normalPlaceWidget(widget, target, quick = false) {
   const region = target === 'right' ? 1 : 0;
   const changesLayout = scene.layout === 'split' ? target === 'center' : target !== 'center';
   const op = changesLayout ? { type: 'dropWidget', widget, target } : { type: 'setWidget', region, widget };
+  if (quick) op.quick = true;
   normalApplyPlacement(op, target);
 }
 
@@ -4063,7 +4521,7 @@ function normalClick(event) {
   if (target.dataset.ocCancelPopover !== undefined) { normalClosePanels(); return; }
   if (target.dataset.ocChooserClose !== undefined) { normalClosePanels(); return; }
   if (target.dataset.ocPick) { normalPickWidget(target.dataset.ocPick); return; }
-  if (target.dataset.ocPlace && target.dataset.ocPlaceKind) { normalPlaceWidget(target.dataset.ocPlaceKind, target.dataset.ocPlace); return; }
+  if (target.dataset.ocPlace && target.dataset.ocPlaceKind) { normalPlaceWidget(target.dataset.ocPlaceKind, target.dataset.ocPlace, normalPlacement?.fromShelf); return; }
   if (target.dataset.ocBannerAction) {
     const action = target.dataset.ocBannerAction;
     if (action === 'retry') normalRetryLast();
@@ -4183,7 +4641,7 @@ function wireNormalDrag(root) {
     const { widget, region } = drag;
     drag = null;
     clear();
-    if (widget) normalPlaceWidget(widget, target);
+    if (widget) normalPlaceWidget(widget, target, true);
     else if (scene.layout === 'full' && target !== 'center') {
       normalApplyPlacement({ type: 'setLayout', layout: 'split', keep: target }, target);
     } else if (scene.layout === 'split' && target !== (region === 0 ? 'left' : 'right')) {
@@ -4353,7 +4811,7 @@ function patchNormalThumbs() {
 function normalEnsureShelfThumb(kind) {
   if (normalShelfSrc[kind] || normalShelfPending[kind]) return;
   normalShelfPending[kind] = true;
-  fetch(`/normal-widget-thumbnails/${encodeURIComponent(kind)}`, { cache: 'no-store' })
+  fetch(`/normal-widget-thumbnails/${encodeURIComponent(kind)}?quick=true`, { cache: 'no-store' })
     .then(response => { if (!response.ok) throw new Error(`status ${response.status}`); return response.blob(); })
     .then(blob => { normalShelfSrc[kind] = URL.createObjectURL(blob); })
     .catch(() => { normalShelfSrc[kind] = 'failed'; })
@@ -4407,6 +4865,11 @@ function render() {
 function wireVideoControls() {
   const videoFile = document.getElementById('videoFile');
   if (!videoFile) return;
+  if (videoDecoder.ready === null && !videoDecoderCheckPending) refreshVideoDecoder();
+  const recheck = document.getElementById('recheckVideoDecoder');
+  if (recheck) recheck.onclick = refreshVideoDecoder;
+  const cancel = document.getElementById('cancelVideoSelection');
+  if (cancel) cancel.onclick = cancelVideoSelection;
   videoFile.onchange = e => {
     const file = e.target.files && e.target.files[0];
     if (file) stageSelectedFile(file);

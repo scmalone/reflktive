@@ -1,4 +1,5 @@
 import io
+import asyncio
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ from studio.video import (
     MAX_VIDEO_FPS,
     VideoError,
     VideoFrameStream,
+    VideoStartupTimeout,
     _read_jpeg,
     ffmpeg_command,
     find_ffmpeg,
@@ -41,8 +43,10 @@ def test_find_ffmpeg_reports_a_precise_error_when_genuinely_missing(monkeypatch,
     _no_env(monkeypatch)
     with patch("studio.video.shutil.which", return_value=None), \
          patch("studio.video.FFMPEG_FALLBACK_PATHS", (str(tmp_path / "absent"),)):
-        with pytest.raises(VideoError, match="ffmpeg was not found on PATH or at"):
+        with pytest.raises(VideoError, match="FFmpeg is unavailable") as error:
             find_ffmpeg()
+    assert error.value.kind == "decoder_unavailable"
+    assert str(tmp_path) not in str(error.value)
 
 
 def test_find_ffmpeg_honours_an_explicit_override(monkeypatch, tmp_path):
@@ -55,8 +59,22 @@ def test_find_ffmpeg_honours_an_explicit_override(monkeypatch, tmp_path):
         assert find_ffmpeg() == str(installed)
 
     monkeypatch.setenv(FFMPEG_ENV_VAR, str(tmp_path / "absent"))
-    with pytest.raises(VideoError, match="not an executable file"):
+    with pytest.raises(VideoError, match="does not point to an executable") as error:
         find_ffmpeg()
+    assert str(tmp_path) not in str(error.value)
+
+
+def test_decoder_readiness_uses_the_same_resolver_and_hides_override_path(monkeypatch, tmp_path):
+    from studio.video import decoder_readiness
+
+    missing = tmp_path / "missing ffmpeg"
+    monkeypatch.setenv(FFMPEG_ENV_VAR, str(missing))
+
+    result = decoder_readiness()
+
+    assert result["ready"] is False
+    assert "STUDIO_FFMPEG" in result["message"]
+    assert str(tmp_path) not in result["message"]
 
 
 def test_video_frame_stream_runs_the_discovered_executable(monkeypatch, tmp_path):
@@ -149,3 +167,60 @@ def test_video_frame_stream_accepts_a_pasted_shell_quoted_path(tmp_path):
         stream = VideoFrameStream(f"'{source}'", 1280, 480, popen_factory=lambda *args, **kwargs: FakeProcess())
 
     assert stream.source == source.resolve()
+
+
+def test_video_stream_accepts_ffmpeg_override_with_spaces(monkeypatch, tmp_path):
+    source = tmp_path / "clip.mp4"
+    source.touch()
+    executable = tmp_path / "tool path" / "ffmpeg"
+    executable.parent.mkdir()
+    executable.write_text("#!/bin/sh\n")
+    executable.chmod(0o755)
+    monkeypatch.setenv(FFMPEG_ENV_VAR, str(executable))
+
+    class FakeProcess:
+        stdout = io.BytesIO(b"\xff\xd8frame\xff\xd9")
+        stderr = io.BytesIO()
+        def poll(self): return 0
+
+    stream = VideoFrameStream(source, 1280, 480, popen_factory=lambda *args, **kwargs: FakeProcess())
+
+    assert stream.command[0] == str(executable)
+    assert stream.next_frame() == b"\xff\xd8frame\xff\xd9"
+
+
+def test_read_first_frame_reuses_fake_stream_contract():
+    from studio.video import read_first_frame
+
+    class FakeVideo:
+        def __init__(self):
+            self.calls = 0
+            self.closed = False
+        def next_frame(self):
+            self.calls += 1
+            return b"\xff\xd8first\xff\xd9"
+        def close(self): self.closed = True
+
+    stream = FakeVideo()
+    frame = asyncio.run(read_first_frame(stream, timeout_seconds=1))
+
+    assert frame == b"\xff\xd8first\xff\xd9"
+    assert stream.calls == 1
+    assert not stream.closed
+
+
+def test_read_first_frame_times_out_and_closes_the_session():
+    from studio.video import read_first_frame
+    import time
+
+    class SlowVideo:
+        def __init__(self): self.closed = False
+        def next_frame(self):
+            time.sleep(0.08)
+            return b"\xff\xd8late\xff\xd9"
+        def close(self): self.closed = True
+
+    stream = SlowVideo()
+    with pytest.raises(VideoStartupTimeout):
+        asyncio.run(read_first_frame(stream, timeout_seconds=0.005))
+    assert stream.closed

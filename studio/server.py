@@ -5,9 +5,13 @@ import hashlib
 import html
 import json
 import logging
+import math
 import re
 import time
 import uuid
+import urllib.error
+import urllib.parse
+import urllib.request
 from contextlib import asynccontextmanager
 from collections import deque
 from collections.abc import Mapping, Sequence
@@ -18,7 +22,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Requ
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from studio.local_access import LocalHostMiddleware
 from studio.store import NUM_SLOTS, SceneStore
-from studio.ops import InvalidOpError
+from studio.ops import InvalidOpError, quick_widget_defaults
 from studio.normal_editor import NormalConflict, NormalEditor
 from studio.preview_fixtures import (
     KIND_STATES,
@@ -32,6 +36,12 @@ from studio.spec_payload import widget_specs_payload
 from studio.events import InvalidEventError, event_from_dict
 from studio.sources import BUILTIN_SOURCES, RenderContext, SourceRegistry, run_sources
 from studio.sources.model import snapshot_to_dict
+from studio.sources.public_settings import (
+    InvalidPublicSettings,
+    public_settings_summary,
+    save_public_section,
+    validate_public_section,
+)
 from studio.timers import ACTIONS as TIMER_ACTIONS, TimerStore, summary as timer_summary, timer_config
 from studio.templates import (
     _FALLBACK_STATES,
@@ -46,9 +56,16 @@ from studio.runtime import data_dir, panel_driver
 from studio import service_alert
 from studio.widget_specs import WIDGET_SPECS, bound_source_id
 from studio.widgets.state import source_view
-from studio.frame_sender import FrameSenderClosedError
+from studio.frame_sender import FrameSenderClosedError, FrameSenderResolutionMismatchError
 from studio.media import MediaStaging, MediaStagingError
-from studio.video import MAX_VIDEO_FPS, VideoError, VideoFrameStream, pacing_delay
+from studio.video import (
+    MAX_VIDEO_FPS,
+    VideoError,
+    VideoFrameStream,
+    decoder_readiness,
+    pacing_delay,
+    read_first_frame,
+)
 from studio.widgets import has_animated_widget
 
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
@@ -74,6 +91,7 @@ SHUTDOWN_GRACE_SECONDS = 2.0
 # helper instead of dropping every later frame forever.
 PANEL_SEND_TIMEOUT_SECONDS = 2.0
 PANEL_SEND_ABORT_GRACE_SECONDS = 0.5
+PANEL_RETRY_MAX_SECONDS = 30.0
 
 # Editor preview scheduling (S01-preview). The renderer has one worker, so an
 # editor draw yields to Live: it waits up to EDITOR_DEFER_SECONDS for a render
@@ -146,6 +164,10 @@ EVENTS_MAX_BODY_BYTES = 4 * 1024 * 1024
 def frame_mime(frame: Optional[bytes]) -> str:
     """Scene frames are PNG on the TRCC driver and JPEG on the native one."""
     return "image/jpeg" if frame is not None and frame[:2] == b"\xff\xd8" else "image/png"
+
+
+def _next_panel_retry_delay(current: float, initial: float) -> float:
+    return min(PANEL_RETRY_MAX_SECONDS, max(initial, current * 2))
 
 
 def _noop_render() -> bytes:
@@ -287,6 +309,7 @@ def create_app(
     clients: list[WebSocket] = []
     video_task: asyncio.Task | None = None
     video_stream: object | None = None
+    video_probe_stream: object | None = None
     video_generation = 0
     tick_task: asyncio.Task | None = None
     live_task: asyncio.Task | None = None
@@ -303,14 +326,20 @@ def create_app(
     render_lock = asyncio.Lock()
     # True while a panel send is in flight. See `deliver_frame`.
     sending = False
+    connecting_sender = False
+    latest_connect_frame: tuple[bytes, tuple[int, int, int]] | None = None
     retry_at = 0.0
     retry_delay = panel_retry_initial_seconds
     send_tasks: set[asyncio.Task] = set()
     locked_tasks: set[asyncio.Task] = set()
     device_status = {
-        "state": ("connected" if panel_connected_at_start else "error") if panel_enabled else "preview-only",
-        "message": "panel unavailable at startup" if panel_enabled and not panel_connected_at_start else None,
+        "state": ("connected" if panel_connected_at_start else "connecting") if panel_enabled else "preview-only",
+        "message": (
+            "Waiting for the first frame acknowledgment"
+            if panel_enabled and not panel_connected_at_start else None
+        ),
         "last_acknowledged_at_epoch": None,
+        "code": "connecting" if panel_enabled and not panel_connected_at_start else None,
     }
 
     def _consume_detached_task(task: asyncio.Task) -> None:
@@ -330,12 +359,21 @@ def create_app(
         if live_transport_enabled:
             live_task = asyncio.create_task(live_loop())
         if source_specs:
+            for source in source_specs:
+                wake_event = asyncio.Event()
+                app.state.source_wake_events[source.source_id] = wake_event
             sources_task = asyncio.create_task(
-                run_sources(registry, source_specs, sleep=source_sleep)
+                run_sources(registry, source_specs, sleep=source_sleep, wake_events=app.state.source_wake_events)
             )
         try:
             yield
         finally:
+            stop_sender = getattr(frame_sender, "shutdown", None)
+            if callable(stop_sender):
+                try:
+                    await asyncio.to_thread(stop_sender)
+                except Exception:
+                    logger.exception("failed to stop panel sender during shutdown")
             if live_task is not None:
                 live_task.cancel()
                 try:
@@ -400,6 +438,8 @@ def create_app(
     app.state.timers = timers
     app.state.normal_editor = normal_editor
     app.state.ws_clients = clients
+    app.state.source_specs = {source.source_id: source for source in source_specs}
+    app.state.source_wake_events = {}
 
     last_render_error: dict | None = None
 
@@ -498,24 +538,79 @@ def create_app(
     def _schedule_panel_retry() -> None:
         nonlocal retry_at, retry_delay
         retry_at = asyncio.get_running_loop().time() + retry_delay
-        retry_delay = min(30.0, retry_delay * 2)
+        retry_delay = _next_panel_retry_delay(retry_delay, panel_retry_initial_seconds)
 
     async def _send_frame(frame: bytes) -> None:
         nonlocal sending, retry_at, retry_delay
-        send_task = asyncio.create_task(asyncio.to_thread(frame_sender.send, frame))
+        nonlocal connecting_sender, latest_connect_frame
+
+        connector = getattr(frame_sender, "connect", None)
+        try:
+            if callable(connector):
+                connecting_sender = True
+                ready_check = getattr(frame_sender, "connection_ready", None)
+                ready = ready_check if isinstance(ready_check, bool) else False
+                if panel_enabled and not ready:
+                    device_status.update(
+                        state="connecting", message="Connecting to panel", code="connecting"
+                    )
+                    await broadcast_safe({"device": dict(device_status)}, list(clients), clients)
+                # Connection negotiation has its own bounded 15s budget in
+                # FrameSender. Keep it outside the shorter frame-ACK watchdog.
+                await asyncio.to_thread(connector)
+                pending = latest_connect_frame
+                if pending is not None:
+                    pending_frame, pending_stamp = pending
+                    current_stamp = (store.revision, normal_editor.output_epoch, video_generation)
+                    if pending_stamp != current_stamp:
+                        # The scene, output owner, or video session changed
+                        # while the handshake waited. Let its next normal
+                        # publish provide fresh bytes instead of sending a
+                        # stale scene or post-Stop video frame.
+                        latest_connect_frame = None
+                        connecting_sender = False
+                        sending = False
+                        return
+                    frame = pending_frame
+            latest_connect_frame = None
+            connecting_sender = False
+        except FrameSenderClosedError as exc:
+            connecting_sender = False
+            latest_connect_frame = None
+            _schedule_panel_retry()
+            message = (
+                str(exc) if isinstance(exc, FrameSenderResolutionMismatchError)
+                else "Panel connection failed; retrying in the background"
+            )
+            device_status.update(
+                state="retrying", message=message,
+                code=getattr(exc, "code", "connection_failed"),
+            )
+            sending = False
+            logger.warning("panel connection failed; continuing to serve websocket clients")
+            await broadcast_safe({"device": dict(device_status)}, list(clients), clients)
+            return
+        except Exception:
+            connecting_sender = False
+            latest_connect_frame = None
+            _schedule_panel_retry()
+            device_status.update(
+                state="retrying", message="Panel connection failed; retrying in the background",
+                code="connection_failed",
+            )
+            sending = False
+            logger.exception("panel connection failed; continuing to serve websocket clients")
+            await broadcast_safe({"device": dict(device_status)}, list(clients), clients)
+            return
+
+        send_connected = getattr(frame_sender, "send_connected", None)
+        if not callable(send_connected):
+            send_connected = frame_sender.send
+        send_task = asyncio.create_task(asyncio.to_thread(send_connected, frame))
 
         def _release_sending(_task: asyncio.Task) -> None:
-            # Only release the one-send-at-a-time gate once the underlying
-            # frame_sender.send() call itself has actually finished, not
-            # when this coroutine gives up waiting on it. A reconnect can
-            # legitimately outlive panel_send_timeout_seconds +
-            # panel_send_abort_grace_seconds (up to ~15s, since the
-            # 2026-09-14 reconnect-repair decoupled the connect from
-            # close()'s lock); releasing early here let deliver_frame admit
-            # a new send on the very next tick while the old one's connect
-            # was still in flight, spawning a second concurrent
-            # _connect_fresh_process() that raced the first for the same
-            # device lock every ~1s until the panel never recovered.
+            # Keep the one-send gate held until the worker really exits,
+            # even if its frame acknowledgment outlives the watchdog.
             nonlocal sending
             sending = False
 
@@ -529,18 +624,27 @@ def create_app(
                 device_status.update(
                     state="connected",
                     message=None,
+                    code=None,
                     last_acknowledged_at_epoch=time.time(),
                 )
                 if live_active and not video_is_active() and frame[:2] == b"\xff\xd8":
                     live_ack_times.append(asyncio.get_running_loop().time())
-        except FrameSenderClosedError:
+        except FrameSenderClosedError as exc:
             _schedule_panel_retry()
-            device_status.update(state="error", message="panel sender closed")
+            message = (
+                str(exc)
+                if isinstance(exc, FrameSenderResolutionMismatchError)
+                else "Panel connection failed; retrying in the background"
+            )
+            device_status.update(state="retrying", message=message, code=getattr(exc, "code", "connection_failed"))
             logger.warning("frame sender closed; continuing to serve websocket clients")
             await broadcast_safe({"device": dict(device_status)}, list(clients), clients)
         except asyncio.TimeoutError:
             _schedule_panel_retry()
-            device_status.update(state="error", message="panel send timed out")
+            device_status.update(
+                state="retrying", message="Panel send timed out; retrying in the background",
+                code="send_timeout",
+            )
             logger.error(
                 "panel send exceeded %.1fs; terminating the helper",
                 panel_send_timeout_seconds,
@@ -558,14 +662,9 @@ def create_app(
                     "frame sender did not stop within %.1fs after termination",
                     panel_send_abort_grace_seconds,
                 )
-                # frame_sender.close() no longer terminates the fresh helper
-                # a background send() may be mid-connect on (2026-09-14
-                # reconnect-repair decoupled that connect from close()'s
-                # lock), so send_task routinely outlives this grace period
-                # now -- it finishes on its own once the in-flight connect
-                # completes, bounded by FrameSender's own connect budget
-                # (and since this repair's Round 2, a close() landing during
-                # that connect leaves it alone rather than invalidating it).
+                # A sender worker can remain in an uninterruptible native
+                # operation after close(); keep the gate held until its done
+                # callback releases it, and consume its eventual result.
                 # Consume its eventual result here so that outcome doesn't
                 # surface as an "exception was never retrieved" warning.
                 send_task.add_done_callback(_consume_detached_task)
@@ -574,7 +673,10 @@ def create_app(
             await broadcast_safe({"device": dict(device_status)}, list(clients), clients)
         except Exception:
             _schedule_panel_retry()
-            device_status.update(state="error", message="panel send failed")
+            device_status.update(
+                state="retrying", message="Panel send failed; retrying in the background",
+                code="send_failed",
+            )
             logger.exception("panel send failed; continuing to serve websocket clients")
             await broadcast_safe({"device": dict(device_status)}, list(clients), clients)
         finally:
@@ -600,11 +702,20 @@ def create_app(
         for a display — the next tick carries a fresher frame, so the panel
         converges without working through a backlog of stale ones.
         """
-        nonlocal sending
-        if sending or asyncio.get_running_loop().time() < retry_at:
+        nonlocal sending, latest_connect_frame
+        if sending:
+            if connecting_sender:
+                latest_connect_frame = (
+                    frame, (store.revision, normal_editor.output_epoch, video_generation)
+                )
+            return
+        if asyncio.get_running_loop().time() < retry_at:
             # Rendering and browser state continue during retry backoff.
             return
         sending = True
+        latest_connect_frame = (
+            frame, (store.revision, normal_editor.output_epoch, video_generation)
+        )
         task = asyncio.create_task(_send_frame(frame))
         send_tasks.add(task)
         task.add_done_callback(send_tasks.discard)
@@ -1027,7 +1138,7 @@ def create_app(
     # Open canvas shelf/template thumbnails: real renders of the widget's
     # default region, cached by kind and weather template. Process-local and
     # never written to disk or sent to the panel.
-    normal_thumb_cache: dict[tuple[str, str | None], bytes] = {}
+    normal_thumb_cache: dict[tuple[str, str | None, bool], bytes] = {}
     normal_thumb_lock = asyncio.Lock()
 
     def slot_revision(slot: int) -> str | None:
@@ -1380,11 +1491,16 @@ def create_app(
         if not clients:
             await stop_video()
 
-    async def play_video(stream: object, filename: str, generation: int) -> None:
+    async def play_video(stream: object, filename: str, generation: int, first_frame: bytes) -> None:
+        nonlocal video_stream
         try:
+            frame_to_send: bytes | None = first_frame
             while True:
                 started_at = asyncio.get_running_loop().time()
-                frame = await asyncio.to_thread(stream.next_frame)
+                frame = frame_to_send
+                if frame is None:
+                    frame = await asyncio.to_thread(stream.next_frame)
+                frame_to_send = None
                 if generation != video_generation:
                     return
                 await publish_frame(
@@ -1398,7 +1514,19 @@ def create_app(
         except VideoError as exc:
             logger.warning("video playback stopped: %s", exc)
             staging.clear()
-            await broadcast_safe({"video": {"state": "error", "message": str(exc)}}, list(clients), clients)
+            if video_stream is stream:
+                video_stream = None
+            async def render_scene_after_video_error():
+                frame = await render_current_frame(render_display_frame)
+                await publish_frame(
+                    frame,
+                    frame_mime(frame) if frame is not None else "image/png",
+                    video={
+                        "state": "error",
+                        "message": "Playback stopped after a decoder error. Choose the clip again or try another.",
+                    },
+                )
+            await run_locked(render_scene_after_video_error)
         finally:
             stream.close()
 
@@ -1448,6 +1576,16 @@ def create_app(
             except Exception:
                 logger.exception("live frame render failed; continuing")
             now = loop.time()
+            if panel_enabled and device_status["state"] in ("connecting", "retrying"):
+                # A slow initial handshake or absent panel is not a low-FPS
+                # measurement. Start the live fallback window after output
+                # has recovered and a fresh frame can be acknowledged.
+                live_started_at = now
+                live_ack_times.clear()
+                live_low_since = None
+                live_measured_fps = 0.0
+                await asyncio.sleep(pacing_delay(loop.time() - started_at, live_target_fps))
+                continue
             while live_ack_times and live_ack_times[0] < now - 1:
                 live_ack_times.popleft()
             elapsed_live = now - live_started_at
@@ -1563,17 +1701,84 @@ def create_app(
 
     @app.post("/video-source")
     async def video_source(request: Request, file: UploadFile = File(...)):
-        """Stage the picker's selection for playback. Loopback clients only."""
+        """Stage and prime one local clip before exposing it to Play."""
         client_host = request.client.host if request.client else None
         if client_host not in LOOPBACK_HOSTS:
             raise HTTPException(status_code=403, detail="video staging is loopback-only")
         if not _browser_origin_allowed(request.headers):
             raise HTTPException(status_code=403, detail="foreign browser origin refused")
+        readiness = decoder_readiness()
+        if not readiness["ready"]:
+            raise HTTPException(status_code=503, detail=readiness["message"])
+        staged = None
+        stream = None
         try:
             staged = await asyncio.to_thread(staging.stage, file.filename or "", file.file)
+            stream = video_stream_factory(
+                staged.path,
+                store.scene.canvas.width,
+                store.scene.canvas.height,
+                fps=MAX_VIDEO_FPS,
+            )
+            nonlocal video_probe_stream
+            video_probe_stream = stream
+            first_frame = await read_first_frame(stream)
+            staging.prepare(staged.media_id, stream, first_frame)
+            return {"media_id": staged.media_id, "filename": staged.filename}
         except MediaStagingError as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
-        return {"media_id": staged.media_id, "filename": staged.filename}
+            status = 413 if "staging limit" in str(exc) else 400
+            raise HTTPException(status_code=status, detail=str(exc))
+        except VideoError as exc:
+            logger.warning("video startup failed: %s", exc)
+            if stream is not None:
+                stream.close()
+            if staged is not None:
+                staging.clear_if(staged.media_id)
+            if exc.kind == "startup_timeout":
+                status, detail = 504, str(exc)
+            elif exc.kind == "decoder_unavailable":
+                status, detail = 503, str(exc)
+            elif exc.kind == "decoder_start":
+                status, detail = 503, "FFmpeg could not start. Check its installation or STUDIO_FFMPEG setting."
+            elif exc.kind == "unreadable_clip":
+                status, detail = 422, "No readable video stream was found in this clip. Choose another clip."
+            else:
+                status, detail = 503, "Could not start the video decoder. Check FFmpeg and recheck its readiness."
+            raise HTTPException(status_code=status, detail=detail)
+        except asyncio.CancelledError:
+            if stream is not None:
+                stream.close()
+            if staged is not None:
+                staging.clear_if(staged.media_id)
+            raise
+        finally:
+            if video_probe_stream is stream:
+                video_probe_stream = None
+
+    @app.get("/video-readiness")
+    def video_readiness(request: Request):
+        """Check the exact decoder resolver used by playback before upload."""
+        client_host = request.client.host if request.client else None
+        if client_host not in LOOPBACK_HOSTS:
+            raise HTTPException(status_code=403, detail="video readiness is loopback-only")
+        if not _browser_origin_allowed(request.headers):
+            raise HTTPException(status_code=403, detail="foreign browser origin refused")
+        return decoder_readiness()
+
+    @app.post("/video-cancel")
+    def cancel_video_selection(request: Request):
+        """Discard the pending or staged pick without changing the scene."""
+        client_host = request.client.host if request.client else None
+        if client_host not in LOOPBACK_HOSTS:
+            raise HTTPException(status_code=403, detail="video selection is loopback-only")
+        if not _browser_origin_allowed(request.headers):
+            raise HTTPException(status_code=403, detail="foreign browser origin refused")
+        nonlocal video_probe_stream
+        if video_probe_stream is not None:
+            video_probe_stream.close()
+            video_probe_stream = None
+        staging.clear()
+        return {"cancelled": True}
 
     def _require_loopback(request: Request) -> None:
         client_host = request.client.host if request.client else None
@@ -1656,6 +1861,103 @@ def create_app(
                 for source_id, snapshot in derived.items()
             },
         }
+
+    @app.get("/source-settings")
+    def get_source_settings(request: Request) -> dict:
+        """Safe, local setup summary; never return a custom executable path."""
+        _require_loopback(request)
+        return public_settings_summary()
+
+    @app.get("/source-settings/weather/search")
+    def search_weather_places(request: Request, q: str = "") -> dict:
+        """Explicit, bounded Open-Meteo lookup for city names and postal codes."""
+        _require_loopback(request)
+        if not _browser_origin_allowed(request.headers):
+            raise HTTPException(status_code=403, detail="foreign browser origin refused")
+        query = q.strip()
+        if not 2 <= len(query) <= 80:
+            raise HTTPException(status_code=422, detail="enter a city or ZIP code")
+        url = "https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode({
+            "name": query, "count": 5, "language": "en", "format": "json",
+        })
+        try:
+            with urllib.request.urlopen(url, timeout=5) as response:
+                final_url = response.geturl()
+                parsed_final = urlsplit(final_url)
+                if parsed_final.scheme != "https" or parsed_final.hostname != "geocoding-api.open-meteo.com":
+                    raise ValueError("unexpected geocoding host")
+                raw = response.read(65537)
+            if len(raw) > 65536:
+                raise ValueError("geocoding response too large")
+            report = json.loads(raw.decode("utf-8"))
+            results = report.get("results", []) if isinstance(report, dict) else []
+            matches = []
+            for item in results[:5] if isinstance(results, list) else []:
+                if not isinstance(item, dict):
+                    continue
+                name, latitude, longitude, country = (
+                    item.get("name"), item.get("latitude"), item.get("longitude"), item.get("country")
+                )
+                if not isinstance(name, str) or not isinstance(country, str):
+                    continue
+                if (isinstance(latitude, bool) or not isinstance(latitude, (int, float))
+                        or isinstance(longitude, bool) or not isinstance(longitude, (int, float))
+                        or not math.isfinite(latitude) or not math.isfinite(longitude)
+                        or not -90 <= latitude <= 90 or not -180 <= longitude <= 180):
+                    continue
+                region = item.get("admin1") if isinstance(item.get("admin1"), str) else ""
+                matches.append({
+                    "place": ", ".join(part for part in (name, region, country) if part),
+                    "location": f"{latitude},{longitude}",
+                })
+            return {"matches": matches}
+        except (OSError, TimeoutError, UnicodeError, ValueError, json.JSONDecodeError):
+            raise HTTPException(status_code=502, detail="place lookup failed; enter coordinates instead")
+
+    @app.post("/source-settings/{section}")
+    async def save_source_settings(section: str, request: Request) -> dict:
+        """Save one bounded validated source section and wake only that poller."""
+        _require_loopback(request)
+        if not _browser_origin_allowed(request.headers):
+            raise HTTPException(status_code=403, detail="foreign browser origin refused")
+        if section not in {"weather", "sports", "usage"}:
+            raise HTTPException(status_code=404, detail="source settings not found")
+        declared = request.headers.get("content-length", "")
+        try:
+            if declared and int(declared) > 8192:
+                raise HTTPException(status_code=413, detail="source settings are too large")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid content length")
+        too_large = HTTPException(status_code=413, detail="source settings are too large")
+        chunks = []
+        received = 0
+        async for chunk in request.stream():
+            received += len(chunk)
+            if received > 8192:
+                raise too_large
+            chunks.append(chunk)
+        raw = b"".join(chunks)
+        try:
+            value = json.loads(raw.decode("utf-8"))
+        except (UnicodeError, ValueError):
+            raise HTTPException(status_code=400, detail="invalid source settings")
+        if not validate_public_section(section, value):
+            raise HTTPException(status_code=422, detail="check the source settings and try again")
+        source_id = {"weather": "weather", "sports": "sports_scores", "usage": "ai_usage"}[section]
+        source = app.state.source_specs.get(source_id)
+        wake_event = app.state.source_wake_events.get(source_id)
+        if source is None or not callable(getattr(source, "reload_settings", None)):
+            raise HTTPException(status_code=503, detail="this source is unavailable in the current run")
+        try:
+            save_public_section(section, value)
+        except InvalidPublicSettings:
+            raise HTTPException(status_code=409, detail="saved source settings are malformed and were not changed")
+        except OSError:
+            raise HTTPException(status_code=500, detail="source settings could not be saved")
+        generation = source.reload_settings()
+        if wake_event is not None:
+            wake_event.set()
+        return {"saved": True, "source": source_id, "generation": generation}
 
     @app.get("/rules")
     def get_rules(request: Request) -> dict:
@@ -1763,7 +2065,7 @@ def create_app(
         return Response(content=result["frame"], media_type=result["mime"], headers=no_store)
 
     @app.get("/normal-widget-thumbnails/{kind}")
-    async def normal_widget_thumbnail(kind: str, request: Request, template: str | None = None):
+    async def normal_widget_thumbnail(kind: str, request: Request, template: str | None = None, quick: bool = False):
         """A real render of one widget's default region for the Open canvas
         shelf and Weather template buttons. Never the draft, Live or the
         panel; loopback only; no source poll and no scene mutation."""
@@ -1773,7 +2075,7 @@ def create_app(
         if editor_frame_hook is None:
             raise HTTPException(status_code=503, detail="thumbnail renderer unavailable")
         if kind == "weather":
-            template = template or "Default"
+            template = template or (quick_widget_defaults(kind)["settings"]["template"] if quick else "Default")
             choices = next(
                 field.choices for field in WIDGET_SPECS["weather"].settings
                 if field.key == "template"
@@ -1782,7 +2084,7 @@ def create_app(
                 raise HTTPException(status_code=400, detail="unknown weather template")
         else:
             template = None
-        key = (kind, template)
+        key = (kind, template, quick)
         cached = normal_thumb_cache.get(key)
         if cached is not None:
             return Response(content=cached, media_type=frame_mime(cached),
@@ -1799,8 +2101,13 @@ def create_app(
                         region, "day", 100, canvas=Canvas(), split=Split()
                     )
                     context = spec.context
-                else:
+                elif kind == "system_health" and quick:
                     region = Region(kind)
+                    context = build_preview(
+                        region, "normal", 100, canvas=Canvas(), split=Split()
+                    ).context
+                else:
+                    region = Region(kind, **(quick_widget_defaults(kind) if quick else {}))
                     context = RenderContext(
                         now=registry.clock(), sources={}, timers={}
                     )
@@ -1998,6 +2305,11 @@ def create_app(
                 op = await websocket.receive_json()
                 if not isinstance(op, dict):
                     # A non-object message would otherwise end this socket's loop.
+                    continue
+                if op.get("type") == "connectionPing":
+                    nonce = op.get("nonce")
+                    if isinstance(nonce, str) and len(nonce) <= 80:
+                        await websocket.send_json({"type": "connectionPong", "nonce": nonce})
                     continue
                 if op.get("type") in {"normalCommit", "normalUndo"}:
                     op_type = op.get("type")
@@ -2229,17 +2541,20 @@ def create_app(
                         nonlocal video_task, video_stream, video_generation
                         await stop_video(discard_media=False)
                         try:
-                            stream = video_stream_factory(
-                                staged.path, store.scene.canvas.width, store.scene.canvas.height, fps=MAX_VIDEO_FPS
-                            )
-                        except VideoError as exc:
-                            staging.clear()
+                            prepared = staging.take_prepared(staged.media_id)
+                        except MediaStagingError as exc:
                             await websocket.send_json({"error": str(exc)})
                             return
+                        if prepared is None:
+                            await websocket.send_json(
+                                {"error": "The clip's decoder session expired. Choose the file again."}
+                            )
+                            return
+                        stream, first_frame = prepared
                         video_stream = stream
                         video_generation += 1
                         video_task = asyncio.create_task(
-                            play_video(stream, staged.filename, video_generation)
+                            play_video(stream, staged.filename, video_generation, first_frame)
                         )
                         await broadcast_safe(
                             {"video": {"state": "starting", "filename": staged.filename, "fps": MAX_VIDEO_FPS}},

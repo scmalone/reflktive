@@ -37,6 +37,7 @@ class MediaStaging:
     def __init__(self, root: Optional[Path] = None) -> None:
         self._root = root
         self._current: Optional[StagedMedia] = None
+        self._prepared: Optional[tuple[str, object, bytes]] = None
 
     @property
     def current(self) -> Optional[StagedMedia]:
@@ -76,11 +77,40 @@ class MediaStaging:
             raise MediaStagingError("that video is no longer staged; choose the file again")
         return current
 
+    def prepare(self, media_id: str, stream: object, first_frame: bytes) -> None:
+        """Attach a validated decoder and its first frame to the staged clip."""
+        self.resolve(media_id)
+        self._close_prepared()
+        self._prepared = (media_id, stream, first_frame)
+
+    def take_prepared(self, media_id: str) -> Optional[tuple[object, bytes]]:
+        """Transfer a primed decoder to playback exactly once."""
+        self.resolve(media_id)
+        prepared = self._prepared
+        if prepared is None or prepared[0] != media_id:
+            return None
+        self._prepared = None
+        return prepared[1], prepared[2]
+
     def clear(self) -> None:
         """Delete the staged clip. Safe to call when nothing is staged."""
+        self._close_prepared()
         if self._current is not None:
             self._current.path.unlink(missing_ok=True)
             self._current = None
+
+    def clear_if(self, media_id: str) -> bool:
+        """Clear a specific selection without disturbing a newer upload."""
+        if self._current is None or self._current.media_id != media_id:
+            return False
+        self.clear()
+        return True
+
+    def _close_prepared(self) -> None:
+        if self._prepared is not None:
+            _, stream, _ = self._prepared
+            self._prepared = None
+            stream.close()
 
     def _ensure_root(self) -> Path:
         if self._root is None:

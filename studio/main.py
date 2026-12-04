@@ -1,7 +1,6 @@
 from __future__ import annotations
 import argparse
 import atexit
-import dataclasses
 import os
 from pathlib import Path
 import uvicorn
@@ -51,14 +50,15 @@ def main() -> None:
     register_templates(load_templates())
 
     store = SceneStore(path=scene_path())
-    sender = None if args.no_panel else FrameSender(device=args.device)
-
-    resolution = sender.read_resolution() if sender is not None else None
-    if resolution is not None:
-        width, height = resolution
-        store.scene = dataclasses.replace(
-            store.scene, canvas=dataclasses.replace(store.scene.canvas, width=width, height=height)
-        )
+    # Keep HTTP/editor startup independent of the panel's bounded startup
+    # handshake. The first background send validates the negotiated size
+    # against the saved/default scene canvas before sending any pixels.
+    expected_resolution = (store.scene.canvas.width, store.scene.canvas.height)
+    sender = None if args.no_panel else FrameSender(
+        device=args.device,
+        expected_resolution=expected_resolution,
+        lazy_start=True,
+    )
 
     # The native helper sends JPEG as-is. With no panel, keep the lossless
     # PNG preview (the browser gates tell scene frames from video by it).
@@ -91,7 +91,7 @@ def main() -> None:
         render_hook=render_hook,
         editor_frame_hook=editor_frame_hook,
         frame_sender=sender,
-        panel_connected_at_start=resolution is not None,
+        panel_connected_at_start=False,
         sources=sources,
         event_recorder=event_recorder,
         rules_path=data_dir() / "rules.json",

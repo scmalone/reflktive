@@ -312,7 +312,7 @@ def group_a(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             client.wait("() => scene.layout === 'split' && scene.regions[0]?.widget === 'clock' && scene.regions[1] === null")
             client.page.click("#ocUndo")
             client.wait("() => scene.layout === 'empty'")
-            for kind in ("weather", "timer", "photo"):
+            for kind in ("weather", "system_health", "photo"):
                 client.wait(f"""() => {{
                     const img = document.querySelector('[data-oc-shelf-thumb="{kind}"]');
                     return !!img && img.tagName === 'IMG' && img.complete && img.naturalWidth > 0;
@@ -374,15 +374,27 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
 
             # Each shelf choice adds or replaces the selected region; Undo
             # restores the clock every time.
-            for kind in ("weather", "timer", "photo"):
+            for kind in ("weather", "clock", "system_health"):
                 client.page.click('[data-oc-region="1"]')
                 client.page.click(f'[data-oc-shelf-kind="{kind}"]')
                 client.wait(f"() => scene.regions[1]?.widget === '{kind}'")
+                if kind == "weather":
+                    client.wait("() => scene.regions[1]?.settings.template === 'Austin skyline'")
+                if kind == "clock":
+                    client.wait("() => scene.regions[1]?.settings.style === 'Split-flap'")
+                    select_style = client.page.locator('[data-oc-setting][data-setting-key="style"]')
+                    require(select_style.is_visible(), "Clock style is missing from Appearance")
+                    require(select_style.locator("option").count() == 7, "the six approved clock styles must be selectable")
                 client.wait("() => !document.getElementById('ocUndo').disabled", timeout=8)
                 client.page.click("#ocUndo")
                 client.wait("() => scene.regions[1]?.widget === 'clock'")
                 log(f"B2 shelf {kind}: commit and Undo passed")
-            log("B2 passed: every tested shelf kind replaced the selected region and Undo restored the clock")
+            client.page.click('[data-oc-shelf-kind="photo"]')
+            client.wait("() => scene.layout === 'full' && scene.regions[0]?.widget === 'photo' && scene.regions[0]?.sizeMode === 'stretch'")
+            require("mode-stretch" in httpx.get(base + "/render").text, "the LCD render did not use stretch")
+            client.page.click("#ocUndo")
+            client.wait("() => scene.layout === 'split' && scene.regions[1]?.widget === 'clock'")
+            log("B2 passed: quick defaults applied atomically, Photo stretched across the LCD, and Undo restored the prior split")
 
             # Selecting is client-only.
             revision = client.js("() => normalRevision")
@@ -394,7 +406,9 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
 
             # Shelf replaces the selected region.
             revision_before = client.js("() => normalRevision")
-            client.page.click('[data-oc-shelf-kind="timer"]')
+            client.page.click("#ocAddWidget")
+            client.page.click('[data-oc-pick="timer"]')
+            client.page.locator('[data-oc-place="right"]').click()
             client.wait(f"() => scene.regions[1]?.widget === 'timer' && normalRevision === {revision_before + 1}")
             require(client.text(".oc-selected-title h2") == "Timer", "the selected panel did not follow the timer")
             require(client.js("() => !!document.querySelector('.oc-timer-actions')"), "Timer did not expose Start/Pause/Reset")
@@ -435,10 +449,10 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             width = canvas.bounding_box()["width"]
             right = {"x": width * 0.85, "y": 80}
             center = {"x": width * 0.5, "y": 80}
-            client.page.locator('[data-oc-shelf-kind="timer"]').drag_to(canvas, target_position=right)
-            client.wait("() => scene.regions[1]?.widget === 'timer'")
+            client.page.locator('[data-oc-shelf-kind="system_health"]').drag_to(canvas, target_position=right)
+            client.wait("() => scene.regions[1]?.widget === 'system_health'")
             client.page.locator('[data-oc-region="0"]').drag_to(canvas, target_position=right)
-            client.wait("() => scene.regions[0]?.widget === 'timer' && scene.regions[1]?.widget === 'weather'")
+            client.wait("() => scene.regions[0]?.widget === 'system_health' && scene.regions[1]?.widget === 'weather'")
             client.page.locator('[data-oc-region="1"]').drag_to(canvas, target_position=center)
             client.wait("() => scene.layout === 'full' && scene.regions[0]?.widget === 'weather'")
             revision = client.js("() => normalRevision")

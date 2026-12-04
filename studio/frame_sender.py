@@ -20,6 +20,10 @@ class FrameSenderClosedError(RuntimeError):
     pass
 
 
+class FrameSenderResolutionMismatchError(FrameSenderClosedError):
+    code = "canvas_mismatch"
+
+
 @dataclass(frozen=True)
 class FrameDelivery:
     submitted_frame_bytes: int
@@ -95,15 +99,25 @@ class FrameSender:
         *,
         popen_factory: Optional[Callable[..., "subprocess.Popen"]] = None,
         python_bin: str = sys.executable,
+        expected_resolution: Optional[tuple[int, int]] = None,
+        lazy_start: bool = False,
     ):
         self.device = device
         self._popen_factory = popen_factory or subprocess.Popen
         self._python_bin = python_bin
+        self._expected_resolution = expected_resolution
+        self._resolution_checked = False
+        self._reported_resolution: Optional[tuple[int, int]] = None
         self._state_lock = threading.Lock()
+        self._connection_lock = threading.Lock()
         self._generation = 0
-        self._closed = False
+        self._closed = lazy_start
+        self._shutdown = False
         self._connecting = False
-        self._proc = self._spawn()
+        self._connecting_proc = None
+        self._discarded_proc = None
+        self._lazy_start = lazy_start
+        self._proc = None if lazy_start else self._spawn()
 
     def _spawn(self):
         panel_driver()  # Reject stale/unsupported configuration before spawning.
@@ -117,6 +131,14 @@ class FrameSender:
 
     def read_resolution(self) -> Optional[tuple[int, int]]:
         """Read the initial helper announcement within the connection budget."""
+        if self._resolution_checked:
+            return self._reported_resolution
+        if self._proc is None:
+            try:
+                self._current_process()
+                return self._reported_resolution
+            except FrameSenderClosedError:
+                return None
         try:
             resolution = self._read_resolution(self._proc)
         except TimeoutError:
@@ -124,6 +146,9 @@ class FrameSender:
             resolution = None
         if resolution is None:
             self.close()
+        else:
+            self._reported_resolution = resolution
+            self._resolution_checked = True
         return resolution
 
     @staticmethod
@@ -166,23 +191,47 @@ class FrameSender:
         recognize an in-flight connect and leave it alone -- only this
         method's own timeout may give up on it (see `close()`)."""
         with self._state_lock:
+            if self._shutdown:
+                raise FrameSenderClosedError("frame-sender is shutting down")
             self._connecting = True
         try:
             proc = self._spawn()
+            with self._state_lock:
+                self._connecting_proc = proc
+                shutting_down = self._shutdown
+            if shutting_down:
+                self._terminate_and_reap(proc)
+                raise FrameSenderClosedError("frame-sender is shutting down")
             try:
                 resolution = self._read_resolution(proc)
             except TimeoutError:
                 self._terminate_and_reap(proc)
+                if proc.poll() is None:
+                    self._discarded_proc = proc
                 raise FrameSenderClosedError(
                     f"fresh helper did not connect within {_CONNECT_TIMEOUT_SECONDS:.1f}s"
                 ) from None
             if resolution is None:
                 self._terminate_and_reap(proc)
+                if proc.poll() is None:
+                    self._discarded_proc = proc
                 raise FrameSenderClosedError("fresh helper exited or returned an invalid resolution")
+            self._reported_resolution = resolution
+            if self._expected_resolution is not None and resolution != self._expected_resolution:
+                self._terminate_and_reap(proc)
+                if proc.poll() is None:
+                    self._discarded_proc = proc
+                expected = " × ".join(map(str, self._expected_resolution))
+                actual = " × ".join(map(str, resolution))
+                raise FrameSenderResolutionMismatchError(
+                    f"panel canvas size mismatch (expected {expected}, got {actual})"
+                )
+            self._resolution_checked = True
             return proc
         finally:
             with self._state_lock:
                 self._connecting = False
+                self._connecting_proc = None
 
     def _terminate_and_reap(self, proc) -> None:
         """Terminate a discarded process and confirm it has actually died,
@@ -241,13 +290,40 @@ class FrameSender:
                 pass
 
     def send(self, png_bytes: bytes) -> FrameDelivery:
+        return self._send(png_bytes, require_connected=False)
+
+    def send_connected(self, png_bytes: bytes) -> FrameDelivery:
+        """Send only on the helper already validated by `connect()`."""
+        return self._send(png_bytes, require_connected=True)
+
+    def _send(self, png_bytes: bytes, *, require_connected: bool) -> FrameDelivery:
         started_at = time.perf_counter()
         tmp = tempfile.NamedTemporaryFile(suffix=".png", delete=False)
         try:
             tmp.write(png_bytes)
             tmp.flush()
             tmp.close()
-            proc, generation = self._current_process()
+            proc, generation = (
+                self._current_ready_process() if require_connected else self._current_process()
+            )
+            if self._expected_resolution is not None and not self._resolution_checked:
+                try:
+                    resolution = self._read_resolution(proc)
+                except TimeoutError:
+                    self.close()
+                    raise FrameSenderClosedError("panel did not report its canvas size") from None
+                if resolution is None:
+                    self.close()
+                    raise FrameSenderClosedError("panel did not report a valid canvas size")
+                self._reported_resolution = resolution
+                self._resolution_checked = True
+            if self._expected_resolution is not None and self._reported_resolution != self._expected_resolution:
+                self.close()
+                expected = " × ".join(map(str, self._expected_resolution))
+                actual = " × ".join(map(str, self._reported_resolution or (0, 0)))
+                raise FrameSenderResolutionMismatchError(
+                    f"panel canvas size mismatch (expected {expected}, got {actual})"
+                )
             for attempt in range(2):
                 self._ensure_generation(generation)
                 try:
@@ -263,7 +339,8 @@ class FrameSender:
                             acknowledged_at_monotonic=acknowledged_at_monotonic,
                             send_duration_seconds=acknowledged_at_monotonic - started_at,
                         )
-                    if attempt:
+                    if attempt or self._lazy_start or require_connected:
+                        self.close()
                         raise FrameSenderClosedError(
                             f"frame-sender did not acknowledge delivery: {acknowledgment or 'no response'}"
                         )
@@ -273,7 +350,8 @@ class FrameSender:
                     # closed the pipes under us ("I/O operation on closed
                     # file") -- same one-shot replace-and-retry as a broken
                     # pipe, not a generic send failure.
-                    if attempt:
+                    if attempt or self._lazy_start or require_connected:
+                        self.close()
                         raise FrameSenderClosedError("frame-sender subprocess pipe closed after restart") from exc
                     proc = self._replace_process(proc, generation)
         finally:
@@ -281,33 +359,73 @@ class FrameSender:
             # may terminate it while it is blocked on a send.
             Path(tmp.name).unlink(missing_ok=True)
 
+    def connect(self) -> Optional[tuple[int, int]]:
+        """Complete the bounded helper handshake without sending a frame."""
+        proc, _generation = self._current_process()
+        if not self._resolution_checked:
+            try:
+                resolution = self._read_resolution(proc)
+            except TimeoutError:
+                self.close()
+                raise FrameSenderClosedError("panel did not report its canvas size") from None
+            if resolution is None:
+                self.close()
+                raise FrameSenderClosedError("panel did not report a valid canvas size")
+            self._reported_resolution = resolution
+            if self._expected_resolution is not None and resolution != self._expected_resolution:
+                self.close()
+                expected = " × ".join(map(str, self._expected_resolution))
+                actual = " × ".join(map(str, resolution))
+                raise FrameSenderResolutionMismatchError(
+                    f"panel canvas size mismatch (expected {expected}, got {actual})"
+                )
+            self._resolution_checked = True
+        return self._reported_resolution
+
+    @property
+    def connection_ready(self) -> bool:
+        with self._state_lock:
+            return (
+                not self._shutdown and not self._closed and self._proc is not None
+                and self._proc.poll() is None and self._resolution_checked
+            )
+
     def _current_process(self):
         """Return the current (proc, generation) pair, reconnecting a fresh
         helper first if the sender is closed.
 
         The reconnect's spawn+drain (`_connect_fresh_process`, up to
-        `_CONNECT_TIMEOUT_SECONDS`) runs entirely outside `self._state_lock`;
-        only the pointer/flag swap that installs the result is locked, and
-        that swap is a handful of attribute assignments -- never slow. A
-        concurrent `close()` racing ahead of this (e.g. the 2.0s send
-        watchdog aborting this very connect attempt) is detected by the
-        generation bump `close()` performs: this discards the helper it just
-        connected instead of installing it, rather than blocking on the lock
-        the way the pre-fix code did.
+        `_CONNECT_TIMEOUT_SECONDS`) runs outside `self._state_lock`; a
+        separate connection lock prevents duplicate helper starts while the
+        final pointer/flag swap remains short. A concurrent shutdown is
+        detected before the result is installed.
         """
+        with self._connection_lock:
+            with self._state_lock:
+                if self._shutdown:
+                    raise FrameSenderClosedError("frame-sender is shutting down")
+                if not self._closed:
+                    return self._proc, self._generation
+                attempt_generation = self._generation
+                prior_proc = self._discarded_proc or self._proc
+            if prior_proc is not None and prior_proc.poll() is None:
+                raise FrameSenderClosedError("previous helper did not release the device")
+            self._discarded_proc = None
+            new_proc = self._connect_fresh_process()
+            with self._state_lock:
+                if not self._shutdown and self._closed and self._generation == attempt_generation:
+                    self._proc = new_proc
+                    self._closed = False
+                    self._generation += 1
+                    return self._proc, self._generation
+            self._terminate_and_reap(new_proc)
+            raise FrameSenderClosedError("frame-sender was closed while connecting")
+
+    def _current_ready_process(self):
         with self._state_lock:
-            if not self._closed:
-                return self._proc, self._generation
-            attempt_generation = self._generation
-        new_proc = self._connect_fresh_process()
-        with self._state_lock:
-            if self._closed and self._generation == attempt_generation:
-                self._proc = new_proc
-                self._closed = False
-                self._generation += 1
-                return self._proc, self._generation
-        self._terminate_and_reap(new_proc)
-        raise FrameSenderClosedError("frame-sender was closed while connecting")
+            if self._closed or self._proc is None:
+                raise FrameSenderClosedError("frame-sender is not connected")
+            return self._proc, self._generation
 
     def _ensure_generation(self, generation: int) -> None:
         with self._state_lock:
@@ -315,6 +433,10 @@ class FrameSender:
                 raise FrameSenderClosedError("frame-sender was closed while sending")
 
     def _replace_process(self, proc, generation: int):
+        with self._connection_lock:
+            return self._replace_process_locked(proc, generation)
+
+    def _replace_process_locked(self, proc, generation: int):
         """Replace `proc` (which just failed a write or acknowledgment) with
         a freshly connected helper, in place, without bumping `generation`
         (an in-place fixup is not an abort -- send()'s retry loop keeps
@@ -365,4 +487,15 @@ class FrameSender:
             self._closed = True
             self._generation += 1
             proc = self._proc
-        self._terminate_and_reap(proc)
+        if proc is not None:
+            self._terminate_and_reap(proc)
+
+    def shutdown(self) -> None:
+        """Permanently stop this sender and reap any helper during app shutdown."""
+        with self._state_lock:
+            self._shutdown = True
+            self._closed = True
+            self._generation += 1
+            proc = self._connecting_proc or self._proc
+        if proc is not None:
+            self._terminate_and_reap(proc)

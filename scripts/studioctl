@@ -6,19 +6,21 @@ root="${THERMALRIGHT_STUDIO_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 python="${THERMALRIGHT_STUDIO_PYTHON:-$root/.venv/studio/bin/python}"
 port="${THERMALRIGHT_STUDIO_PORT:-8910}"
 panel_driver="${THERMALRIGHT_PANEL_DRIVER:-native}"
+no_panel="${THERMALRIGHT_STUDIO_NO_PANEL:-0}"
 url="http://127.0.0.1:${port}/"
 log_path="${THERMALRIGHT_STUDIO_LOG:-/private/tmp/thermalright-studio.log}"
 preflight="$root/scripts/preflight-studio.sh"
 launch_label="${THERMALRIGHT_STUDIO_LAUNCH_LABEL:-com.scmalone.thermalright-display.studio}"
 
 die() { print -u2 -- "studioctl: $*"; exit 1; }
+failure() { die "$1: $2. $3"; }
 
 listener_pid() {
   local matches
   matches="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null | sort -u || true)"
   local -a pids
   pids=(${=matches})
-  (( ${#pids} <= 1 )) || die "more than one process is listening on port ${port}: ${pids[*]}"
+  (( ${#pids} <= 1 )) || failure "PORT_IN_USE" "multiple processes are listening on port $port (pids ${pids[*]})" "identify the listeners before retrying; Studio did not signal them"
   (( ${#pids} == 1 )) && print -- "$pids[1]"
   return 0
 }
@@ -28,13 +30,14 @@ verify_canonical_pid() {
   local cwd command
   cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"
   [[ "$cwd" == "$root" ]] || {
-    print -u2 -- "studioctl: refusing to control pid $pid; cwd is ${cwd:-unknown}, expected $root"
+    local cwd_label="${cwd:t}"
+    failure "UNRECOGNIZED_PROCESS" "pid $pid is listening on port $port (working folder: ${cwd_label:-unknown})" "Studio left it running; inspect that process before retrying"
     return 1
   }
   # Fall back to procargs.py where the environment restricts ps.
   command="$(ps -p "$pid" -o command= 2>/dev/null || "$python" -I "$root/scripts/procargs.py" "$pid" 2>/dev/null || true)"
   [[ "$command" == *"-m studio.main"* && "$command" == *"--port $port"* ]] || {
-    print -u2 -- "studioctl: refusing to control pid $pid; it is not the canonical Studio command"
+    failure "UNRECOGNIZED_PROCESS" "pid $pid is listening on port $port but is not the canonical Studio process" "Studio left it running; inspect that process before retrying"
     return 1
   }
 }
@@ -44,7 +47,23 @@ require_native_driver() {
 }
 
 require_runtime() {
-  [[ -x "$python" ]] || die "missing pinned runtime: $python"
+  [[ -x "$python" ]] || failure "RUNTIME_MISSING" "the pinned Python runtime is unavailable" "run zsh scripts/bootstrap-studio.sh from the project folder"
+}
+
+require_renderer() {
+  "$python" -c 'import json, os; from pathlib import Path; import playwright
+package = Path(playwright.__file__).parent
+catalog = json.loads((package / "driver/package/browsers.json").read_text())
+revision = next(item["revision"] for item in catalog["browsers"] if item["name"] == "chromium")
+cache_value = os.environ.get("PLAYWRIGHT_BROWSERS_PATH")
+cache = package / "driver/package/.local-browsers" if cache_value == "0" else Path(cache_value) if cache_value else Path.home() / "Library/Caches/ms-playwright"
+chrome_root = cache / f"chromium-{revision}"
+shell_root = cache / f"chromium_headless_shell-{revision}"
+normal = [path for name in ("Google Chrome for Testing", "Chromium", "chrome", "chrome.exe") for path in chrome_root.rglob(name)] if chrome_root.is_dir() else []
+shell = list(shell_root.rglob("chrome-headless-shell")) if shell_root.is_dir() else []
+ready = any(path.is_file() and os.access(path, os.X_OK) for path in normal) and any(path.is_file() and os.access(path, os.X_OK) for path in shell)
+raise SystemExit(0 if ready else 1)' studioctl-renderer-check >/dev/null 2>&1 \
+    || failure "RENDERER_MISSING" "the pinned Chromium headless renderer is unavailable" "run zsh scripts/bootstrap-studio.sh from the project folder; no-panel preview also needs Chromium"
 }
 
 run_preflight() {
@@ -70,6 +89,8 @@ status() {
   local pid
   pid="$(listener_pid)"
   if [[ -z "$pid" ]]; then
+    require_runtime
+    require_renderer
     print "Studio: stopped"
     return
   fi
@@ -79,6 +100,7 @@ status() {
     print "HTTP: healthy"
   else
     print "HTTP: not responding"
+    print -u2 -- "studioctl: HTTP_UNHEALTHY: Studio is running but its local page did not respond; open the local log at $log_path and retry after the cause is resolved"
     return 1
   fi
 }
@@ -112,8 +134,16 @@ stop_runtime() {
 start_runtime() {
   require_native_driver
   require_runtime
-  [[ -z "$(listener_pid)" ]] || die "port $port is already in use"
-  job_loaded && die "launchd job $launch_label is already loaded"
+  [[ "$no_panel" == 0 || "$no_panel" == 1 ]] || die "THERMALRIGHT_STUDIO_NO_PANEL must be 0 or 1"
+  local occupied
+  local -a runtime_command
+  runtime_command=("$python" -u -m studio.main --port "$port")
+  if [[ "$no_panel" == 1 ]]; then
+    runtime_command+=(--no-panel)
+  fi
+  occupied="$(listener_pid)"
+  [[ -z "$occupied" ]] || failure "PORT_IN_USE" "pid $occupied is already listening on port $port" "Studio did not signal it; inspect the listener before retrying"
+  job_loaded && failure "LAUNCHD_JOB_LOADED" "the Studio launchd job is already loaded" "run zsh scripts/studioctl status and stop the recognized instance before retrying"
 
   fail_started_job() {
     local message="$1"
@@ -121,18 +151,24 @@ start_runtime() {
     die "$message"
   }
 
-  : > "$log_path"
-  launchctl submit -l "$launch_label" -o "$log_path" -e "$log_path" -- \
+  mkdir -p "${log_path:h}" 2>/dev/null || true
+  if ! launchctl submit -l "$launch_label" -o "$log_path" -e "$log_path" -- \
     /bin/zsh -c 'cd "$1" || exit 1; shift; exec "$@"' \
     studioctl-runtime "$root" /usr/bin/env "THERMALRIGHT_PANEL_DRIVER=$panel_driver" \
     "THERMALRIGHT_DISPLAY_DATA_DIR=${THERMALRIGHT_DISPLAY_DATA_DIR:-$HOME/Library/Application Support/Thermalright Display}" \
     "THERMALRIGHT_DISABLE_BUILTIN_SOURCES=${THERMALRIGHT_DISABLE_BUILTIN_SOURCES:-0}" \
-    "$python" -u -m studio.main --port "$port"
-  print "Submitted canonical Studio job $launch_label (panel driver: $panel_driver); log: $log_path"
-  # Initial HID handshake can take 15s before HTTP starts.
+    "${runtime_command[@]}"; then
+    failure "LAUNCHD_SUBMIT_FAILED" "launchd could not submit the Studio job" "check that your macOS session is available, then retry; the existing log is at $log_path"
+  fi
+  if [[ "$no_panel" == 1 ]]; then
+    print "Submitted canonical Studio job $launch_label (preview only; panel disabled); log: $log_path"
+  else
+    print "Submitted canonical Studio job $launch_label (panel driver: $panel_driver); log: $log_path"
+  fi
+  # Allow the local service to start independently of panel connection.
   for _ in {1..200}; do
     if ! job_loaded; then
-      die "Studio launchd job exited during startup; inspect $log_path"
+      failure "STARTUP_EXITED" "the Studio launchd job exited during startup" "open the local log at $log_path; use the bootstrap command if it reports a missing dependency"
     fi
     if http_healthy; then
       local pid
@@ -146,12 +182,13 @@ start_runtime() {
     fi
     sleep 0.1
   done
-  fail_started_job "Studio did not become healthy; inspect $log_path"
+  fail_started_job "STARTUP_TIMEOUT: Studio did not become healthy before the startup timeout; open the local log at $log_path and address the reported startup issue before retrying"
 }
 
 restart() {
   require_native_driver
   require_runtime
+  require_renderer
   [[ "${THERMALRIGHT_STUDIO_MAINTAINER_PREFLIGHT:-0}" == 1 ]] && run_preflight
   stop_runtime
   start_runtime

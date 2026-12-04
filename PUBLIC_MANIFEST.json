@@ -26,7 +26,7 @@
     },
     "CHANGELOG.md": {
       "mode": 420,
-      "sha256": "008c4bd8f1922c6723ddab1dc0787dc2e811abf015b734873c2b91207dc061ef"
+      "sha256": "6deafe5abf067388d9ed56161049ba35ef2e50431abb7482ececc9fbf2b72393"
     },
     "CLAUDE.md": {
       "mode": 420,
@@ -62,7 +62,7 @@
     },
     "README.md": {
       "mode": 420,
-      "sha256": "8805209f1edf7bc809b5d50c90c54699cf49addeb13131de62efe028fff6eacb"
+      "sha256": "0b88440f3961d038b1d3aa84bb6cb089e578cd7769cc8f855037fa3312b40b11"
     },
     "SECURITY.md": {
       "mode": 420,
@@ -74,7 +74,7 @@
     },
     "THIRD_PARTY_NOTICES.md": {
       "mode": 420,
-      "sha256": "e3cd6b60a641d015bdc6dcbeeb57dd38511ec8b3da208d570528ca557f95e6cf"
+      "sha256": "c3a939a80a699901afab612560f2d547ef2b2ba4620f45fa667a49083c95246c"
     },
     "constraints-release.txt": {
       "mode": 420,
@@ -86,7 +86,7 @@
     },
     "docs/configuration.md": {
       "mode": 420,
-      "sha256": "9e6f07353c0d4966727b8d58710f74b426e6084773948a6f9111f1692c6567a0"
+      "sha256": "d590da854db98f2d07e14e8d2b039f1f5dd8301d51d7c751aed8e8ec83bcc293"
     },
     "docs/how-it-was-built.md": {
       "mode": 420,
@@ -114,7 +114,7 @@
     },
     "pyproject.toml": {
       "mode": 420,
-      "sha256": "3bb26d63db93ca6fab7fa374b07c3a7ea5f3fe7881e28d8d7612908134f05a20"
+      "sha256": "34693674facfa2dab57f5ab48cdc2f67fe893dc5b43036ee3dc22117c53c9e5a"
     },
     "pytest.ini": {
       "mode": 420,
@@ -134,11 +134,11 @@
     },
     "scripts/Reflktive.command": {
       "mode": 493,
-      "sha256": "7410516f7d415a3d23918565e9062ff2f81d8b2a7c558f908b71261b917d4b4e"
+      "sha256": "b8959456f7b25282d4dc7d9573520c328b34452b02d24fb252c435bfdcfc90d3"
     },
     "scripts/acceptance-studio-open-canvas-browser.py": {
       "mode": 420,
-      "sha256": "af9a65476ed44fb0fd5ec8d89cfafe6b3263b802c6bfb2211fa2fabf1c1e8751"
+      "sha256": "27e5924413fb4ff2f7fda77817a4395c80d4a445e42bee7617f135f2234b885f"
     },
     "scripts/acceptance-studio-s05a-console-browser.py": {
       "mode": 420,
@@ -146,11 +146,11 @@
     },
     "scripts/acceptance-studio-ws-closed-browser.py": {
       "mode": 420,
-      "sha256": "a1befee025fb8ad7f916590eb68e0b2163f3b68b51f37e8bdf488ec7208dbbde"
+      "sha256": "c5e6f7c403535d99055a3fe82eb28f3841aa7d9ee8bec93d4a783c3ee7eb5c5e"
     },
     "scripts/acceptance-video-browser.py": {
       "mode": 493,
-      "sha256": "6ccd4331342e9e249c034300c114852c4432111e2e4064a5a45f7aaf920a85e8"
+      "sha256": "d83a55b5d02cc6fb826ab47b575086b56f0f9784641b971cac51822aaee2da21"
     },
     "scripts/benchmark-panel-rate.py": {
       "mode": 420,
@@ -186,7 +186,7 @@
     },
     "scripts/studioctl": {
       "mode": 493,
-      "sha256": "18050ff81fe3ecfa63c831ee95b5afeb9d152cabea9f512b61ce2674ec572c15"
+      "sha256": "26ca0fcd5880394c1b76f44431223789691645cef087f4f53ed5e0fa810f68a3"
     },
     "source-settings.example.json": {
       "mode": 420,
@@ -210,7 +210,7 @@
     },
     "studio/frame_sender.py": {
       "mode": 420,
-      "sha256": "5360f6705af2ad489b0b71ae85807992cb369d03d16e6129885f35eca1df95de"
+      "sha256": "fd6d37c97028628914ccb16b7c7639498e36d0a6b7d392a97712e00389934aa6"
     },
     "studio/index.html": {
       "mode": 420,
@@ -222,11 +222,11 @@
     },
     "studio/main.py": {
       "mode": 420,
-      "sha256": "15fd2ef6df55b1c442eeae2a723df33df5e2d847740919d2d106b64373d02afd"
+      "sha256": "df310bec5652df19eb20b89c63a253e8ac9b10fd1872139d629dd8cc89a1e55a"
     },
     "studio/media.py": {
       "mode": 420,
-      "sha256": "72ae28a07b8b752ae503a8fc1b38f4865e5d4032388021f1d54137e332b9b09f"
+      "sha256": "e9f895306f4bce0e01219e730ce19fbbccbdc06bb1e45e5c4123a3ae0431bd04"
     },
     "studio/native_panel_sender.py": {
       "mode": 420,
@@ -238,7 +238,7 @@
     },
     "studio/ops.py": {
       "mode": 420,
-      "sha256": "9e09cb01ba2b39f2c103aca41eae6945bdfd00629b15f1dfc9b517f6718d807e"
+      "sha256": "4c46c29bb2732033b9f30c6fc8efa73ffa0fabd2ca55b440e5b2b9e7826357cb"
     },
     "studio/panel_driver.py": {
       "mode": 420,
@@ -318,7 +318,7 @@
     },
     "studio/server.py": {
       "mode": 420,
-      "sha256": "8066918c9efcead205c48a7986ef1dfbcbddec37c7b9fb638dce10ae28487bc5"
+      "sha256": "6a03fceab553504747283cab83cff1dc12e35d4f48f9e8c906e2effcc1ecb1e7"
     },
     "studio/service_alert.py": {
       "mode": 420,
@@ -350,7 +350,7 @@
     },
     "studio/sources/public_settings.py": {
       "mode": 420,
-      "sha256": "3076affbc6c2a522178385806a548976e04da0a79ba7db66b7f5ac2f31d79972"
+      "sha256": "d0e047a0858a59db9040a2797154d97730fc23d792b3039fffb68969f727199b"
     },
     "studio/sources/registry.py": {
       "mode": 420,
@@ -358,7 +358,7 @@
     },
     "studio/sources/runner.py": {
       "mode": 420,
-      "sha256": "9c3162a30f7b4403394552ecc50e9aaea7c2949182e55c2a12845fb2c54a5b15"
+      "sha256": "237bf779632856ac0c2dbfc94fc484cf543043aa4dd3ab14757ed7875ad70a81"
     },
     "studio/sources/service_status.py": {
       "mode": 420,
@@ -370,7 +370,7 @@
     },
     "studio/sources/sports_scores.py": {
       "mode": 420,
-      "sha256": "13f991be95111e4583c16508e5d19101266a8b2f8c2189de86dff226a358b6d9"
+      "sha256": "e8fde3cc13a281efa4cba01ff39a1d2287cbd7b4691fcb34a2670d036fce0e54"
     },
     "studio/sources/system.py": {
       "mode": 420,
@@ -378,11 +378,11 @@
     },
     "studio/sources/usage.py": {
       "mode": 420,
-      "sha256": "78a322d00fe6c02a4c7dc0e89f09f030f65b713f1e66a8991f6090e3f351cec6"
+      "sha256": "86ba59c44356d6d33f80b0f8e6fb73e832cddf0b9dd15205feb75bfa100f4cbe"
     },
     "studio/sources/weather.py": {
       "mode": 420,
-      "sha256": "5fd62326c106a0acbeea2c648fead31548ece3c64eed7b35d9ecc9ce50653ee9"
+      "sha256": "6de86694a588d5ced725e222518d84323922b9e7bdc9484cf480d10f0061393e"
     },
     "studio/spec_payload.py": {
       "mode": 420,
@@ -390,11 +390,11 @@
     },
     "studio/static/app.js": {
       "mode": 420,
-      "sha256": "e87c532dc86e409df25bfe5f3c1b46422a172506e11819f757856aa0bc51f942"
+      "sha256": "88e0a13f35188d7d231774320b0e4c1de9882915508c394142ec2b1a7623980c"
     },
     "studio/static/console.css": {
       "mode": 420,
-      "sha256": "74a05b3349450538aca4ec5d5e4e2e4a0c1ff958a65a2c4e3e168b9d172ce862"
+      "sha256": "33f7cb0736d05a48631bb3399dafa8723bf1b4bde6f59f2b162b875d17508411"
     },
     "studio/static/open-canvas.css": {
       "mode": 420,
@@ -482,7 +482,7 @@
     },
     "studio/static/widgets.css": {
       "mode": 420,
-      "sha256": "4c884cb169840794baa030332118a98da83de82f7899e547178fec8691d5bd77"
+      "sha256": "28ad3e669226424a5fa673738f404d5fcca5325c3fd699d81d968512d6ab9a9d"
     },
     "studio/static/workbench.css": {
       "mode": 420,
@@ -558,7 +558,7 @@
     },
     "studio/tests/test_frame_sender.py": {
       "mode": 420,
-      "sha256": "eaa10e497a207d86cf2c7c49ab3a12ef6627735db74dd233da196bd899798d5b"
+      "sha256": "a4e6dd7519a27a606624ea102919c9d22c5414e7fad0af65a2fde0086319fa2b"
     },
     "studio/tests/test_gate2_tuning.py": {
       "mode": 420,
@@ -566,7 +566,7 @@
     },
     "studio/tests/test_live_frame.py": {
       "mode": 420,
-      "sha256": "b6ca262231e8b1550721406c7587d2441d092c808ca1fae6772f91e5bdff1d0a"
+      "sha256": "9a0d8afc331e052914cbbc1204c2fb231920cb9e7b736db6f302b92e7c339c5e"
     },
     "studio/tests/test_local_access.py": {
       "mode": 420,
@@ -574,11 +574,11 @@
     },
     "studio/tests/test_main.py": {
       "mode": 420,
-      "sha256": "662e83be4899a05bd38dd8a24b7fde1d034bac2b52991ea3cadc176889b3bb5f"
+      "sha256": "b0148492ba3412c54f94647e28778802c519d9f450dfe2ef8a6a10188ce2836c"
     },
     "studio/tests/test_media.py": {
       "mode": 420,
-      "sha256": "b91a8e1356cc2fffb69ae78d7223995da50c70712c716519c25e9227eee221b8"
+      "sha256": "6669b8740ca85b0fce45b212ba9c0d29827af2ef26eb7f3074e35dc28f8193f0"
     },
     "studio/tests/test_native_panel_sender.py": {
       "mode": 420,
@@ -602,7 +602,7 @@
     },
     "studio/tests/test_ops.py": {
       "mode": 420,
-      "sha256": "24e195bfac36e5cc3694bcb8f2d46ac29b70a5a390f4a2c6893812c408186311"
+      "sha256": "96b745ca05759b4bb036892f77eaa2729c89c283504447af029082eae67fae92"
     },
     "studio/tests/test_panel_driver.py": {
       "mode": 420,
@@ -614,7 +614,7 @@
     },
     "studio/tests/test_public_settings.py": {
       "mode": 420,
-      "sha256": "bb831eab961ab441578b71e5e62f1d4b058d62039fe0a5bb0be6e0a05ff87e67"
+      "sha256": "057853ec146b8b535785323769abd10d13b400bc489bdf45fcdf2bf156ee9d50"
     },
     "studio/tests/test_push_data.py": {
       "mode": 420,
@@ -646,7 +646,7 @@
     },
     "studio/tests/test_scene.py": {
       "mode": 420,
-      "sha256": "39d10aea0557eaa01976424238f4150e6c9140434565ea339f0f550eb4ad48f1"
+      "sha256": "3fba525e6347049efd7253ba153f161cdab2cbc3380fb38a535ee8de0568c91e"
     },
     "studio/tests/test_scene_slots.py": {
       "mode": 420,
@@ -658,7 +658,7 @@
     },
     "studio/tests/test_server.py": {
       "mode": 420,
-      "sha256": "23ff7d4011546b7aa650fcab5d0d79b6b0b4cccf39f129846c7ccdfb77c21b77"
+      "sha256": "a3034b47ddae56ee56ce481c3695367679a70cd2ec8a08a6cb63bea6e2212d99"
     },
     "studio/tests/test_server_events.py": {
       "mode": 420,
@@ -670,7 +670,7 @@
     },
     "studio/tests/test_server_video.py": {
       "mode": 420,
-      "sha256": "cc802138f31738ce6b7f5d4a0feaafd3c93fdf19d616cc7ac2994dd1a5c5b8f6"
+      "sha256": "4737e07d0da6f7afddfbeeeb5c738661a36e4b6eaaa8f2569ff2621c8fc91787"
     },
     "studio/tests/test_service_alert.py": {
       "mode": 420,
@@ -692,6 +692,10 @@
       "mode": 420,
       "sha256": "6bea639783355c2133d29e1e7e8f5ff3701cffbd0209f0d3a55e13b0435cdd56"
     },
+    "studio/tests/test_source_configuration_api.py": {
+      "mode": 420,
+      "sha256": "a4cc5e3c8adb6f6be076e0462a8d6ff1052b018b7ae2815a3f791456c4599b10"
+    },
     "studio/tests/test_source_fixtures.py": {
       "mode": 420,
       "sha256": "c64b839e65a9f1b8006a2ddcfe48bd71f5b572c43a484b5166f5dc7f8498f817"
@@ -702,7 +706,7 @@
     },
     "studio/tests/test_source_runner.py": {
       "mode": 420,
-      "sha256": "913a7da90b27245f3e4063a8c3375f59d98aa5aefb7c91e39ef1abb6946f0e6a"
+      "sha256": "4a13e3c67d1e5ec7c2e7d7d3019ba0af10c2218905c7897a7f523a55f5fed446"
     },
     "studio/tests/test_sources.py": {
       "mode": 420,
@@ -726,7 +730,7 @@
     },
     "studio/tests/test_studioctl.py": {
       "mode": 420,
-      "sha256": "4062710488ed2da33777419ab24cceb4288a020616bd40bdd7d8047687991611"
+      "sha256": "75d3c645e810e41f2cbe699025e218109d38c24753cccec3bbc0505026e5aa27"
     },
     "studio/tests/test_system_health.py": {
       "mode": 420,
@@ -750,11 +754,11 @@
     },
     "studio/tests/test_usage_source.py": {
       "mode": 420,
-      "sha256": "341ccba075411d4f16640b79d37380ca7d8f77f291168ddc8d67d1e77b043419"
+      "sha256": "bf0b9fad9e174dd34b1cc51e125a0015481323686c0d107dd0e4d7bc769a20fa"
     },
     "studio/tests/test_video.py": {
       "mode": 420,
-      "sha256": "89c60f5c1d11fccf3ffa9b1ed716411c4eb61266df05ae2231c30d17c172aacb"
+      "sha256": "32808c3c32ddc3c97c22a6a618285b8b4535c92141a86fc5546ff296cfa5a8b1"
     },
     "studio/tests/test_weather_austin.py": {
       "mode": 420,
@@ -786,7 +790,7 @@
     },
     "studio/tests/test_widget_specs.py": {
       "mode": 420,
-      "sha256": "cc0c55f990f2ed106fcec3f67ff667775a14ec6dc10b42fdc594afa94a3603c6"
+      "sha256": "28ce20f71d46beef5fa52636b49bbc8ff47d0c1b94bc2a9a3fe323ed704056cc"
     },
     "studio/tests/test_widget_states.py": {
       "mode": 420,
@@ -806,7 +810,7 @@
     },
     "studio/video.py": {
       "mode": 420,
-      "sha256": "c78ab536e24de6d732107c615316466e0a13396a3f828c2f623d7569511f1a34"
+      "sha256": "b90d7b30c99599cc52f07451747a81dc8e23ce3218affd5d39d91633adb0670c"
     },
     "studio/weather_icons.py": {
       "mode": 420,
@@ -818,7 +822,7 @@
     },
     "studio/widget_specs.py": {
       "mode": 420,
-      "sha256": "c769ed40376290c771f980fce16ebd814d8ce64af06f1bae7107835dd20f4d1b"
+      "sha256": "d80efb8d64d84eaeccca8ba9e03dd59222b12b920fefa70965ad42afc614e092"
     },
     "studio/widget_templates.py": {
       "mode": 420,
@@ -842,7 +846,7 @@
     },
     "studio/widgets/clock.py": {
       "mode": 420,
-      "sha256": "48b342aedb3b6e2ee4249888b09d33ea86a592b293817a2febe60c3bf04faafe"
+      "sha256": "3999b4f700f2aa7c0a986c566a5c21612afa6314b983447b29fb5d8862719eab"
     },
     "studio/widgets/media.py": {
       "mode": 420,

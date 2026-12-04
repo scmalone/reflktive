@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import math
 import time
+import threading
 import urllib.request
 from datetime import date, datetime
 from typing import Callable
@@ -231,23 +232,39 @@ class OpenMeteoSource:
         self._clock = clock if clock is not None else time.time
         self._configuration = (location, place) if location is not None else None
         self._configuration_loaded = location is not None
+        self._lock = threading.RLock()
+        self._generation = 0
         self._last_good: float | None = None
         self._cached: dict | None = None
 
-    def poll(self) -> dict:
-        if not self._configuration_loaded:
-            self._configuration = weather_settings()
+    @property
+    def generation(self) -> int:
+        return self._generation
+
+    def reload_settings(self) -> int:
+        configuration = weather_settings()
+        with self._lock:
+            self._configuration = configuration
             self._configuration_loaded = True
-        if self._configuration is None:
+            self._last_good = None
+            self._cached = None
+            self._generation += 1
+            return self._generation
+
+    def poll(self) -> dict:
+        with self._lock:
+            if not self._configuration_loaded:
+                self._configuration = weather_settings()
+                self._configuration_loaded = True
+            configuration = self._configuration
+            generation = self._generation
+        if configuration is None:
             return {"kind": "error", "payload": {"message": "weather not configured"}}
-        location, place = self._configuration
+        location, place = configuration
         now = self._clock()
-        if (
-            self._cached is not None
-            and self._last_good is not None
-            and now - self._last_good < _HOURLY_SECONDS
-        ):
-            return {"kind": "update", "payload": dict(self._cached)}
+        with self._lock:
+            if self._generation == generation and self._cached is not None and self._last_good is not None and now - self._last_good < _HOURLY_SECONDS:
+                return {"kind": "update", "payload": dict(self._cached)}
         try:
             payload = _payload_from_report(self._fetch_json(_forecast_url(location)), place)
         except Exception:
@@ -255,6 +272,9 @@ class OpenMeteoSource:
             # attempt comes one cadence step later, and the widget keeps
             # showing the last real data under its error treatment.
             return {"kind": "error", "payload": {"message": "weather fetch failed"}}
-        self._last_good = now
-        self._cached = payload
+        with self._lock:
+            if generation != self._generation:
+                return {"kind": "error", "payload": {"message": "weather settings changed"}}
+            self._last_good = now
+            self._cached = payload
         return {"kind": "update", "payload": dict(payload)}

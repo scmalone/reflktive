@@ -17,7 +17,7 @@ import os
 import subprocess
 from typing import Callable
 
-from studio.sources.public_settings import usage_settings
+from studio.sources.public_settings import load_public_settings, usage_settings
 
 QUOTA_AXI = "quota-axi"
 QUOTA_AXI_TIMEOUT_SECONDS = 20
@@ -41,6 +41,10 @@ _ERROR_MESSAGE = "quota-axi unavailable"
 class _QuotaAxiUnavailable(Exception):
     """Any reason the real tool could not deliver a usable report."""
 
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
 
 def _run_quota_axi(provider: str, executable: str | None = None) -> dict:
     """Run a configured executable (or discover quota-axi on PATH), with a 20 s timeout.
@@ -62,16 +66,18 @@ def _run_quota_axi(provider: str, executable: str | None = None) -> dict:
             timeout=QUOTA_AXI_TIMEOUT_SECONDS,
             env=child_env,
         )
+    except (FileNotFoundError, PermissionError) as exc:
+        raise _QuotaAxiUnavailable("helper_unavailable") from exc
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise _QuotaAxiUnavailable(str(exc)) from exc
+        raise _QuotaAxiUnavailable("poll_failed") from exc
     if proc.returncode != 0:
-        raise _QuotaAxiUnavailable(
-            f"exit {proc.returncode}: {proc.stderr.decode('utf-8', 'replace')[:200]}"
-        )
+        detail = proc.stderr.decode("utf-8", "replace").lower()
+        code = "provider_setup_incomplete" if any(word in detail for word in ("sign in", "sign-in", "login", "unauthorized", "credential")) else "poll_failed"
+        raise _QuotaAxiUnavailable(code)
     try:
         return json.loads(proc.stdout.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise _QuotaAxiUnavailable(str(exc)) from exc
+        raise _QuotaAxiUnavailable("poll_failed") from exc
 
 
 def _ring(provider: str, window_id: str, label: str, window: dict) -> dict | None:
@@ -126,6 +132,15 @@ class QuotaUsageSource:
 
     def __init__(self, run_report: Callable[[str], dict] | None = None):
         self._run_report = run_report
+        self._generation = 0
+
+    @property
+    def generation(self) -> int:
+        return self._generation
+
+    def reload_settings(self) -> int:
+        self._generation += 1
+        return self._generation
 
     def poll(self) -> dict:
         try:
@@ -134,12 +149,22 @@ class QuotaUsageSource:
             if run_report is None:
                 configuration = usage_settings()
                 if configuration is None:
-                    return {"kind": "error", "payload": {"message": _ERROR_MESSAGE}}
+                    saved = load_public_settings().get("usage")
+                    if not isinstance(saved, dict) or saved.get("enabled") is not True:
+                        return {"kind": "unavailable", "payload": {"message": "usage is off"}}
+                    return {"kind": "unavailable", "payload": {"message": "usage setup incomplete"}}
                 executable, providers = configuration
                 run_report = lambda provider: _run_quota_axi(provider, executable)
             rings: list[dict] = []
             for provider in providers:
                 rings.extend(_provider_rings(provider, run_report(provider)))
+        except _QuotaAxiUnavailable as exc:
+            message = {
+                "helper_unavailable": "quota helper could not run",
+                "provider_setup_incomplete": "provider setup incomplete",
+                "poll_failed": "usage poll failed",
+            }.get(exc.code, "usage poll failed")
+            return {"kind": "error", "payload": {"message": message}}
         except Exception:
             # Fail closed: an injected or real run that raises for any
             # reason (missing binary, timeout, bad JSON, malformed report)

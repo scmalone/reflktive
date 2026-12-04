@@ -68,6 +68,46 @@ def test_two_sources_poll_immediately_then_on_interval():
     asyncio.run(_scenario_two_sources())
 
 
+def test_wake_polls_soon_and_discards_old_configuration_result():
+    asyncio.run(_scenario_source_wake_discards_old_result())
+
+
+async def _scenario_source_wake_discards_old_result():
+    registry = SourceRegistry(clock=FakeClock())
+    started = threading.Event()
+    release = threading.Event()
+
+    class ReconfiguredSource:
+        source_id = "reconfigured"
+        interval_seconds = 3600.0
+        stale_after = 300.0
+
+        def __init__(self):
+            self.generation = 0
+            self.calls = 0
+
+        def poll(self):
+            self.calls += 1
+            if self.calls == 1:
+                started.set()
+                release.wait(2)
+                version = 1
+            else:
+                version = 2
+            return {"kind": "update", "payload": {"version": version}}
+
+    source = ReconfiguredSource()
+    wake = asyncio.Event()
+    runner = asyncio.create_task(run_sources(registry, [source], wake_events={source.source_id: wake}))
+    await until(started.is_set)
+    source.generation += 1
+    wake.set()
+    release.set()
+    await until(lambda: source.calls == 2 and registry.snapshot(source.source_id).data.get("version") == 2)
+    assert registry.snapshot(source.source_id).data == {"version": 2}
+    await expect_cancelled(runner)
+
+
 async def _scenario_two_sources():
     clock = FakeClock(1000.0)
     registry = SourceRegistry(clock=clock)

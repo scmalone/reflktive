@@ -1,6 +1,7 @@
 """Local ffmpeg-backed video frames for the Studio's direct panel path."""
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
 import subprocess
@@ -20,7 +21,14 @@ FFMPEG_FALLBACK_PATHS = (
 
 
 class VideoError(RuntimeError):
-    pass
+    def __init__(self, message: str, *, kind: str = "decoder") -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+class VideoStartupTimeout(VideoError):
+    def __init__(self) -> None:
+        super().__init__("The clip took too long to produce a frame. Choose another clip and try again.", kind="startup_timeout")
 
 
 def pacing_delay(elapsed_seconds: float, fps: int = MAX_VIDEO_FPS) -> float:
@@ -46,7 +54,9 @@ def find_ffmpeg() -> str:
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
         raise VideoError(
-            f"{FFMPEG_ENV_VAR} is set to {candidate}, which is not an executable file"
+            f"FFmpeg is unavailable because {FFMPEG_ENV_VAR} does not point to an executable. "
+            "Correct it and recheck.",
+            kind="decoder_unavailable",
         )
     found = shutil.which("ffmpeg")
     if found:
@@ -56,10 +66,18 @@ def find_ffmpeg() -> str:
         if candidate.is_file() and os.access(candidate, os.X_OK):
             return str(candidate)
     raise VideoError(
-        "ffmpeg was not found on PATH or at "
-        + ", ".join(FFMPEG_FALLBACK_PATHS)
-        + f"; install ffmpeg or set {FFMPEG_ENV_VAR} to its full path"
+        f"FFmpeg is unavailable. Install FFmpeg or set {FFMPEG_ENV_VAR}, then recheck.",
+        kind="decoder_unavailable",
     )
+
+
+def decoder_readiness() -> dict[str, str | bool]:
+    """Return a browser-safe readiness result using playback's resolver."""
+    try:
+        find_ffmpeg()
+    except VideoError as exc:
+        return {"ready": False, "message": str(exc)}
+    return {"ready": True, "message": "FFmpeg is ready."}
 
 
 def ffmpeg_command(
@@ -113,9 +131,12 @@ class VideoFrameStream:
                 stdin=subprocess.DEVNULL,
             )
         except OSError as exc:
-            raise VideoError(f"could not start ffmpeg: {exc}") from exc
+            raise VideoError(
+                "FFmpeg could not start. Check its installation or STUDIO_FFMPEG setting.",
+                kind="decoder_start",
+            ) from exc
         if self.process.stdout is None:
-            raise VideoError("ffmpeg did not provide a frame stream")
+            raise VideoError("FFmpeg did not provide a frame stream.", kind="decoder_start")
         self._stream: BinaryIO = self.process.stdout
 
     def next_frame(self) -> bytes:
@@ -123,10 +144,7 @@ class VideoFrameStream:
         frame = _read_jpeg(self._stream)
         if frame is not None:
             return frame
-        detail = ""
-        if self.process.stderr is not None:
-            detail = self.process.stderr.read().decode(errors="replace").strip()
-        raise VideoError(detail or "ffmpeg stopped before producing a video frame")
+        raise VideoError("No readable video stream was found in this clip.", kind="unreadable_clip")
 
     def close(self) -> None:
         if self.process.poll() is None:
@@ -136,6 +154,29 @@ class VideoFrameStream:
             except subprocess.TimeoutExpired:
                 self.process.kill()
                 self.process.wait(timeout=2)
+
+
+async def read_first_frame(stream: object, timeout_seconds: float = 10.0) -> bytes:
+    """Read the first frame with a hard startup bound, closing on timeout.
+
+    `stream` intentionally follows the existing FakeVideo factory contract:
+    it only needs `next_frame()` and `close()`.
+    """
+    if timeout_seconds <= 0:
+        raise ValueError("timeout_seconds must be positive")
+    try:
+        frame = await asyncio.wait_for(
+            asyncio.to_thread(stream.next_frame), timeout=timeout_seconds
+        )
+    except asyncio.TimeoutError as exc:
+        stream.close()
+        raise VideoStartupTimeout() from exc
+    except asyncio.CancelledError:
+        stream.close()
+        raise
+    if not isinstance(frame, bytes) or not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9"):
+        raise VideoError("No readable video stream was found in this clip.", kind="unreadable_clip")
+    return frame
 
 
 def _read_jpeg(stream: BinaryIO) -> bytes | None:

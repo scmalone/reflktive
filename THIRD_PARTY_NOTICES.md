@@ -27,7 +27,7 @@ The five generic backdrops and twelve Austin scenery images under studio/static/
 
 ## Weather data
 
-Live Open-Meteo payloads are marked by the source and display credit and a license link beside the readings. Data are supplied under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with [Open-Meteo attribution conditions](https://open-meteo.com/en/licence). The free endpoint has [non-commercial use conditions](https://open-meteo.com/en/terms); a software license does not waive those service conditions. Display values are selected, converted and formatted by Studio. No captured live weather dataset is bundled; demo/test values are synthetic. Users must review provider conditions for their own use.
+Live Open-Meteo payloads are marked by the source and display credit and a license link beside the readings. Data are supplied under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with [Open-Meteo attribution conditions](https://open-meteo.com/en/licence). The free endpoint has [non-commercial use conditions](https://open-meteo.com/en/terms); a software license does not waive those service conditions. Location search is provided by [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) using [GeoNames](https://www.geonames.org/) location data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Reflktive selects, converts and formats values for display. No captured live weather dataset is bundled; demo/test values are synthetic. Users must review provider conditions for their own use.
 
 ## Optional feeds and tools
 

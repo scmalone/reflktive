@@ -6,13 +6,45 @@ of a release snapshot. No external source has a personal default.
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
 from pathlib import Path
 
 from studio.runtime import data_dir
 
 _LOCATION_RE = re.compile(r"\A-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?\Z")
 _TEAM_KEYS = {"key", "label", "sport", "league", "team_id", "abbr", "goal_toasts", "final_toasts"}
+
+
+class InvalidPublicSettings(ValueError):
+    """The saved settings file is malformed and must not be replaced."""
+
+
+def validate_public_section(section: str, value: dict) -> bool:
+    """Validate one UI-submitted section through the runtime readers."""
+    if section not in {"weather", "sports", "usage"} or not isinstance(value, dict):
+        return False
+    allowed = {
+        "weather": {"location", "place"},
+        "sports": {"enabled", "teams"},
+        "usage": {"enabled", "providers", "retain_executable"},
+    }[section]
+    if set(value) - allowed:
+        return False
+    if section == "usage" and "retain_executable" in value and not isinstance(value["retain_executable"], bool):
+        return False
+    try:
+        with tempfile.TemporaryDirectory(prefix="reflktive-source-check-") as directory:
+            path = Path(directory) / "source-settings.json"
+            path.write_text(json.dumps({section: value}), encoding="utf-8")
+            if section == "weather":
+                return weather_settings(path) is not None
+            if section == "sports":
+                return value.get("enabled") is False or bool(sports_settings(path))
+            return value.get("enabled") is False or usage_settings(path) is not None
+    except (OSError, ValueError, TypeError):
+        return False
 
 
 def load_public_settings(path: Path | None = None) -> dict:
@@ -22,6 +54,78 @@ def load_public_settings(path: Path | None = None) -> dict:
     except (OSError, ValueError, UnicodeError):
         return {}
     return value if isinstance(value, dict) else {}
+
+
+def save_public_section(section: str, value: dict, path: Path | None = None) -> dict:
+    """Atomically replace one validated section, preserving every sibling key."""
+    target = path if path is not None else data_dir() / "source-settings.json"
+    try:
+        raw = target.read_bytes()
+    except FileNotFoundError:
+        current = {}
+    except OSError as exc:
+        raise InvalidPublicSettings("saved source settings could not be read") from exc
+    else:
+        try:
+            current = json.loads(raw.decode("utf-8"))
+        except (UnicodeError, ValueError) as exc:
+            raise InvalidPublicSettings("saved source settings are malformed") from exc
+        if not isinstance(current, dict):
+            raise InvalidPublicSettings("saved source settings are malformed")
+    if not validate_public_section(section, value):
+        raise ValueError("invalid source settings")
+    updated = {**current, section: value}
+    if section == "usage" and value.get("retain_executable") is True:
+        updated[section] = {**current.get("usage", {}), **value}
+        updated[section].pop("retain_executable", None)
+    if section == "usage":
+        updated[section].pop("retain_executable", None)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    encoded = (json.dumps(updated, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    fd, temporary = tempfile.mkstemp(prefix=".source-settings-", dir=target.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+    return updated
+
+
+def public_settings_summary(path: Path | None = None) -> dict:
+    """Return source setup state without exposing local executable paths."""
+    raw = load_public_settings(path)
+    weather = weather_settings(path)
+    sports = sports_settings(path)
+    usage = usage_settings(path)
+    weather_raw = raw.get("weather")
+    sports_raw = raw.get("sports")
+    usage_raw = raw.get("usage")
+    return {
+        "weather": {
+            "configured": weather is not None,
+            "place": weather[1] if weather else "",
+            "location": weather[0] if weather else "",
+        },
+        "sports": {
+            "enabled": bool(sports),
+            "teams": list(sports),
+            "configured": bool(sports),
+            "incomplete": isinstance(sports_raw, dict) and sports_raw.get("enabled") is True and not sports,
+        },
+        "usage": {
+            "enabled": usage is not None,
+            "providers": list(usage[1]) if usage else [],
+            "custom_executable": isinstance(usage_raw, dict) and usage_raw.get("executable", "quota-axi") != "quota-axi",
+            "incomplete": isinstance(usage_raw, dict) and usage_raw.get("enabled") is True and usage is None,
+        },
+    }
 
 
 def weather_settings(path: Path | None = None) -> tuple[str, str] | None:

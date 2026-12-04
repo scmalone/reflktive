@@ -38,6 +38,30 @@ def test_clear_removes_the_staged_file(tmp_path):
     staging.clear()  # idempotent
 
 
+def test_prepared_decoder_transfers_once_and_clear_closes_unclaimed_session(tmp_path):
+    staging = MediaStaging(root=tmp_path)
+    staged = staging.stage("clip.mp4", io.BytesIO(b"bytes"))
+
+    class FakeVideo:
+        def __init__(self): self.closed = False
+        def close(self): self.closed = True
+
+    stream = FakeVideo()
+    frame = b"\xff\xd8frame\xff\xd9"
+    staging.prepare(staged.media_id, stream, frame)
+
+    assert staging.take_prepared(staged.media_id) == (stream, frame)
+    assert staging.take_prepared(staged.media_id) is None
+    assert not stream.closed
+
+    second = FakeVideo()
+    staging.prepare(staged.media_id, second, frame)
+    staging.clear()
+
+    assert second.closed
+    assert staging.current is None
+
+
 def test_resolve_rejects_an_unknown_or_discarded_media_id(tmp_path):
     staging = MediaStaging(root=tmp_path)
     staged = staging.stage("clip.mov", io.BytesIO(b"bytes"))

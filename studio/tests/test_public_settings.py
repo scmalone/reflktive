@@ -6,7 +6,9 @@ from unittest.mock import patch
 import pytest
 
 from studio.runtime import data_dir
-from studio.sources.public_settings import load_public_settings, weather_settings, sports_settings, usage_settings
+from studio.sources.public_settings import (InvalidPublicSettings, load_public_settings, save_public_section,
+                                            public_settings_summary, validate_public_section, weather_settings,
+                                            sports_settings, usage_settings)
 from studio.sources.weather import OpenMeteoSource
 from studio.sources.sports_scores import SportsScoresSource
 from studio.sources.usage import QuotaUsageSource
@@ -26,7 +28,7 @@ def test_fresh_install_does_not_poll_unconfigured_optional_sources():
     with patch("studio.sources.usage.subprocess.run", side_effect=unexpected):
         assert OpenMeteoSource(fetch_json=unexpected).poll() == {"kind": "error", "payload": {"message": "weather not configured"}}
         assert SportsScoresSource(fetch=unexpected, spawn=unexpected).poll() == {"kind": "error", "payload": {"message": "sports not configured"}}
-        assert QuotaUsageSource().poll()["kind"] == "error"
+        assert QuotaUsageSource().poll()["kind"] == "unavailable"
 
 
 @pytest.mark.parametrize("value", [None, [], "wrong", {"weather": {"location": "91,0", "place": "Bad"}}, {"weather": {"location": "0,181", "place": "Bad"}}, {"weather": {"location": "nan,0", "place": "Bad"}}, {"weather": {"location": "0,0", "place": ""}}])
@@ -82,7 +84,7 @@ def test_invalid_usage_settings_never_execute(usage):
     configure({"usage": usage})
     with patch("studio.sources.usage.subprocess.run", side_effect=AssertionError("must not spawn")):
         assert usage_settings() is None
-        assert QuotaUsageSource().poll()["kind"] == "error"
+        assert QuotaUsageSource().poll()["kind"] in {"error", "unavailable"}
 
 
 def test_configured_usage_preserves_argument_boundaries_and_provider_selection():
@@ -93,3 +95,36 @@ def test_configured_usage_preserves_argument_boundaries_and_provider_selection()
     assert run.call_count == 1
     assert run.call_args.args[0] == ["/synthetic tools/quota-axi", "--provider", "claude", "--json", "--no-credential-refresh"]
     assert "shell" not in run.call_args.kwargs
+
+
+def test_source_section_save_preserves_siblings_and_unknown_keys(tmp_path):
+    path = tmp_path / "source-settings.json"
+    path.write_text(json.dumps({"weather": {"old": True}, "private_extension": {"x": 1}, "usage": {"enabled": False}}))
+    section = {"location": "30.2672,-97.7431", "place": "Austin, Texas"}
+    assert validate_public_section("weather", section)
+    save_public_section("weather", section, path)
+    saved = json.loads(path.read_text())
+    assert saved == {"weather": section, "private_extension": {"x": 1}, "usage": {"enabled": False}}
+
+
+def test_malformed_source_settings_are_not_replaced(tmp_path):
+    path = tmp_path / "source-settings.json"
+    path.write_text("{broken")
+    with pytest.raises(InvalidPublicSettings):
+        save_public_section("weather", {"location": "30, -97", "place": "Austin"}, path)
+    assert path.read_text() == "{broken"
+
+
+def test_usage_browser_save_cannot_choose_command_and_preserves_custom_path(tmp_path):
+    path = tmp_path / "source-settings.json"
+    original = {"usage": {"enabled": True, "executable": "/private/custom/quota", "providers": ["codex"]}, "other": 1}
+    path.write_text(json.dumps(original))
+    assert not validate_public_section("usage", {"enabled": True, "providers": ["codex"], "executable": "/tmp/other"})
+    save_public_section("usage", {"enabled": False, "providers": ["codex"], "retain_executable": True}, path)
+    saved = json.loads(path.read_text())
+    assert saved["usage"]["executable"] == "/private/custom/quota"
+    assert saved["usage"]["enabled"] is False
+    assert saved["other"] == 1
+    summary = public_settings_summary(path)
+    assert "/private/custom/quota" not in json.dumps(summary)
+    assert summary["usage"]["custom_executable"] is True

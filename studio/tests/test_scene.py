@@ -89,6 +89,7 @@ def test_region_carries_full_defaults_for_its_kind():
         "showDate": True,
         "label": "",
         "size": 100,
+        "style": "Standard",
     }
     assert Region(widget="photo").settings == {}
 
@@ -157,6 +158,7 @@ def test_store_round_trips_settings_through_slots_json(tmp_path):
         "showDate": True,
         "label": "Kitchen",
         "size": 100,
+        "style": "Standard",
     }
     reloaded = SceneStore(path=tmp_path / "scene.json")
     assert reloaded.scene.regions[0].settings == written["slots"][0]["regions"][0]["settings"]

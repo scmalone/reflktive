@@ -2,7 +2,21 @@
 
 ## Unreleased
 
-## [0.1.0] release candidate
+## [0.1.1]
+
+### Added
+- Sources setup in the editor for Weather (city or ZIP lookup, with a coordinates fallback), Sports scores and AI usage. Saving refreshes the affected source without a restart.
+- Six clock faces: Split-flap, Seven-segment LED, CRT scanline, Rotoscoped ink, Green phosphor and Steampunk brass.
+- Quick widget presets: Weather (Austin Skyline), Clock (Split-flap), System Health and full-panel stretched Photos.
+- Video readiness check before you pick a clip, with a Cancel for a pending check.
+- Launcher status that names the next step for a missing runtime, an occupied port, an unrecognized process or a startup timeout, with options to open the log or start preview only.
+
+### Changed
+- The editor opens without waiting for the LCD. The panel connects and retries in the background, and a reconnect shows the last sender acknowledgment under Advanced, System.
+- A lost browser connection is marked offline and reconnects in place.
+- A bad or unreadable video clip is rejected before playback, and a failed clip leaves the saved scene on the display.
+
+## [0.1.0]
 
 ### Added
 - Initial Reflktive source preview for macOS, with the Twin Tiles icon and support for the tested Trofeo Vision 6.86-inch panel.

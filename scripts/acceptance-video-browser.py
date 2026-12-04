@@ -136,12 +136,21 @@ def check_video_controls_survive_scene_tick(page) -> None:
 
 
 def check_playback(page, fixture: Path) -> None:
-    log("selecting the fixture through the picker")
-    page.set_input_files("#videoFile", str(fixture))
     page.wait_for_function(
-        "() => document.getElementById('videoChosen')?.textContent?.includes('acceptance-fixture.mp4')",
+        "() => document.getElementById('videoDecoderStatus')?.dataset.state === 'ready'",
         timeout=15000,
     )
+    log("selecting the fixture through the picker")
+    page.set_input_files("#videoFile", str(fixture))
+    try:
+        page.wait_for_function(
+            "() => document.getElementById('videoChosen')?.textContent?.includes('acceptance-fixture.mp4')",
+            timeout=15000,
+        )
+    except Exception as exc:
+        raise AcceptanceFailure(
+            f"selected clip did not become ready (status: {status_text(page)!r})"
+        ) from exc
     if str(fixture) in page.content():
         raise AcceptanceFailure("the page exposed the fixture's absolute path")
 
@@ -186,19 +195,77 @@ def check_playback(page, fixture: Path) -> None:
 
 
 def check_error_visibility(page, fixture: Path) -> None:
-    """A missing ffmpeg must be visible in the Studio, not only in the log."""
-    log("selecting the fixture against a Studio with no usable ffmpeg")
-    page.set_input_files("#videoFile", str(fixture))
+    """A missing ffmpeg is explained before a large upload can begin."""
+    log("checking the picker against a Studio with no usable ffmpeg")
+    page.wait_for_function(
+        "() => document.getElementById('videoDecoderStatus')?.dataset.state === 'unavailable'",
+        timeout=15000,
+    )
+    status = page.locator("#videoDecoderStatus").inner_text()
+    if "STUDIO_FFMPEG" not in status or str(fixture.parent) in page.content():
+        raise AcceptanceFailure(f"decoder guidance was missing or exposed a path: {status!r}")
+    if not page.locator("#videoFile").is_disabled():
+        raise AcceptanceFailure("the picker accepted a video while FFmpeg was unavailable")
+    page.click("#recheckVideoDecoder")
+    page.wait_for_function(
+        "() => document.getElementById('videoDecoderStatus')?.dataset.state === 'unavailable'",
+        timeout=15000,
+    )
+    log(f"decoder action and recheck are available: {status!r}")
+
+
+def check_invalid_media(page, fixtures: tuple[Path, Path]) -> None:
+    invalid_fixture, recovery_fixture = fixtures
+    log("checking a clip with no readable video stream")
+    page.set_input_files("#videoFile", str(invalid_fixture))
+    page.wait_for_function(
+        "() => /No readable video stream/.test(document.getElementById('videoStatus')?.textContent || '')",
+        timeout=15000,
+    )
+    if page.locator("#startVideo").is_enabled():
+        raise AcceptanceFailure("an invalid clip remained playable")
+    check_playback(page, recovery_fixture)
+
+
+def check_cancel_slow_start(page, fixtures: tuple[Path, Path, Path]) -> None:
+    slow_decoder, recovery_fixture, started_marker = fixtures
+    log("cancelling a slow first-frame check, then playing a valid clip")
+    page.set_input_files("#videoFile", str(slow_decoder))
+    page.wait_for_function(
+        "() => /Checking the clip/.test(document.getElementById('videoStatus')?.textContent || '')",
+        timeout=15000,
+    )
+    deadline = time.monotonic() + 5
+    while not started_marker.exists() and time.monotonic() < deadline:
+        page.wait_for_timeout(50)
+    if not started_marker.exists():
+        raise AcceptanceFailure("the slow decoder did not start before the Cancel check")
+    page.click("#cancelVideoSelection")
+    page.wait_for_function(
+        "() => document.getElementById('videoFile') && !document.getElementById('videoFile').disabled",
+        timeout=15000,
+    )
+    check_playback(page, recovery_fixture)
+
+
+def check_failure_after_frames(page, fixtures: tuple[Path, Path, Path]) -> None:
+    one_shot_decoder, recovery_fixture, first_call = fixtures
+    log("checking decoder failure after frames begin, then recovery")
+    page.set_input_files("#videoFile", str(recovery_fixture))
     page.wait_for_function(
         "() => document.getElementById('videoChosen')?.textContent?.includes('acceptance-fixture.mp4')",
         timeout=15000,
     )
     page.click("#startVideo")
     page.wait_for_function(
-        "() => /not an executable file|was not found/.test(document.getElementById('videoStatus')?.textContent || '')",
+        "() => /Playback stopped after a decoder error/.test(document.getElementById('videoStatus')?.textContent || '')",
         timeout=15000,
     )
-    log(f"error surfaced in the UI: {status_text(page)!r}")
+    if not page.evaluate("() => (liveSrc || '').startsWith('data:image/png')"):
+        raise AcceptanceFailure("decoder failure did not restore the saved PNG scene")
+    if str(one_shot_decoder) in page.content():
+        raise AcceptanceFailure("the decoder executable path appeared in the browser")
+    check_playback(page, recovery_fixture)
 
 
 def run(fixture_arg: str | None, port: int, headed: bool) -> None:
@@ -210,6 +277,35 @@ def run(fixture_arg: str | None, port: int, headed: bool) -> None:
         raise AcceptanceFailure(f"fixture not found: {fixture}")
 
     absent_ffmpeg = workspace / "no-such-ffmpeg"
+    invalid_fixture = workspace / "not-a-video.mp4"
+    invalid_fixture.write_bytes(b"not an mp4")
+    slow_ffmpeg = workspace / "slow decoder with spaces" / "ffmpeg"
+    slow_ffmpeg.parent.mkdir()
+    real_ffmpeg = find_ffmpeg()
+    first_call = workspace / "slow-decoder-first-call"
+    slow_ffmpeg.write_text(
+        f"#!{sys.executable}\nimport os, pathlib, sys, time\n"
+        f"marker = pathlib.Path({str(first_call)!r})\n"
+        "if not marker.exists():\n"
+        "    marker.touch()\n"
+        "    time.sleep(30)\n"
+        f"os.execv({real_ffmpeg!r}, [{real_ffmpeg!r}, *sys.argv[1:]])\n"
+    )
+    slow_ffmpeg.chmod(0o755)
+    one_shot_ffmpeg = workspace / "one shot ffmpeg"
+    one_shot_first_call = workspace / "one-shot-first-call"
+    one_shot_ffmpeg.write_text(
+        f"#!{sys.executable}\nimport os, pathlib, sys\n"
+        f"args = sys.argv[1:]\n"
+        f"marker = pathlib.Path({str(one_shot_first_call)!r})\n"
+        "if not marker.exists():\n"
+        "    marker.touch()\n"
+        "    if '-stream_loop' in args:\n"
+        "        i = args.index('-stream_loop')\n"
+        "        del args[i:i + 2]\n"
+        f"os.execv({real_ffmpeg!r}, [{real_ffmpeg!r}, *args])\n"
+    )
+    one_shot_ffmpeg.chmod(0o755)
     scenarios = [
         # Playback runs under launchd's own default PATH, which never contains
         # Homebrew's directory. That is the exact environment the reported
@@ -217,15 +313,18 @@ def run(fixture_arg: str | None, port: int, headed: bool) -> None:
         # depends on the launch PATH to find ffmpeg.
         ("playback and Stop under launchd's PATH", {"PATH": LAUNCHD_PATH}, check_playback, port),
         ("error visibility", {"STUDIO_FFMPEG": str(absent_ffmpeg)}, check_error_visibility, port + 1),
+        ("invalid media and recovery", {"PATH": LAUNCHD_PATH}, check_invalid_media, port),
+        ("cancel slow first frame", {"STUDIO_FFMPEG": str(slow_ffmpeg)}, check_cancel_slow_start, port + 1),
+        ("failure after frames", {"STUDIO_FFMPEG": str(one_shot_ffmpeg)}, check_failure_after_frames, port),
     ]
 
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=not headed)
             try:
-                for name, env_overrides, check, scenario_port in scenarios:
+                for index, (name, env_overrides, check, scenario_port) in enumerate(scenarios):
                     log(f"--- scenario: {name} (port {scenario_port}) ---")
-                    data_dir = workspace / f"data-{scenario_port}"
+                    data_dir = workspace / f"data-{index}"
                     data_dir.mkdir(parents=True, exist_ok=True)
                     server = start_studio(scenario_port, data_dir, env_overrides)
                     page = browser.new_page()
@@ -237,8 +336,21 @@ def run(fixture_arg: str | None, port: int, headed: bool) -> None:
                         page.click('.palette-card[data-widget="video"]')
                         page.click('.placement-popover [data-place="center"]')
                         page.wait_for_selector("#videoFile", timeout=15000)
+                        expected_readiness = "unavailable" if check is check_error_visibility else "ready"
+                        page.wait_for_function(
+                            "state => document.getElementById('videoDecoderStatus')?.dataset.state === state",
+                            arg=expected_readiness,
+                            timeout=15000,
+                        )
                         check_video_controls_survive_scene_tick(page)
-                        check(page, fixture)
+                        if check is check_invalid_media:
+                            check(page, (invalid_fixture, fixture))
+                        elif check is check_cancel_slow_start:
+                            check(page, (slow_ffmpeg, fixture, first_call))
+                        elif check is check_failure_after_frames:
+                            check(page, (one_shot_ffmpeg, fixture, one_shot_first_call))
+                        else:
+                            check(page, fixture)
                     finally:
                         page.close()
                         stop_studio(server)

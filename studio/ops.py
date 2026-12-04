@@ -62,6 +62,16 @@ def _target_index(target: object) -> int:
     raise InvalidOpError(f"target must be left, right, 0, or 1, got {target!r}")
 
 
+def quick_widget_defaults(widget: str) -> dict:
+    if widget == "weather":
+        return {"settings": {"template": "Austin skyline"}}
+    if widget == "clock":
+        return {"settings": {"style": "Split-flap"}}
+    if widget == "photo":
+        return {"sizeMode": "stretch"}
+    return {}
+
+
 def apply_op(scene: Scene, op: dict) -> Scene:
     op_type = op.get("type")
 
@@ -75,6 +85,11 @@ def apply_op(scene: Scene, op: dict) -> Scene:
             # carried-over settings against the new schema would keep shared
             # keys (clock and ai_usage both have a label).
             changes["settings"] = {}
+        if op.get("quick") is True:
+            preset = quick_widget_defaults(widget)
+            if current is not None and current.widget == widget and "settings" in preset:
+                preset["settings"] = current.settings | preset["settings"]
+            changes.update(preset)
         return _replace_region(scene, idx, **changes)
 
     if op_type == "setWidgetSetting":
@@ -105,7 +120,7 @@ def apply_op(scene: Scene, op: dict) -> Scene:
     if op_type in {"addWidget", "dropWidget"}:
         widget = _widget(op)
         target = op.get("target", "center")
-        region = Region(widget=widget)
+        region = Region(widget=widget, **(quick_widget_defaults(widget) if op.get("quick") is True else {}))
         if target == "center":
             return _with_slots(scene, [region, None], "full")
         idx = _target_index(target)

@@ -716,3 +716,24 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 .widget :is(.timer-done){border-color:var(--obs-good);background:#94dfbd14}
 .widget :is(.timer-done-title){color:var(--obs-good)}
 .widget .sys-grid:not([data-cols="1"],[data-cols="2"]) .sys-tile{border-bottom:0}
+
+/* Clock styles share the clock's original date, seconds and size settings. */
+.widget .clock-flip .clock-time,.widget .clock-led .clock-time{letter-spacing:0;font-weight:750}
+.widget .clock-flip .clock-time,.widget .clock-led .clock-time{font-size:calc(var(--clock-font-size) * var(--clock-scale, 1) * .78)}
+.flip-digit{display:inline-block;position:relative;padding:.06em .085em;margin:0 .025em;border-radius:.08em;background:linear-gradient(#faf6e9 50%,#dfdacb 50%);color:#16191e}
+.flip-digit::after{content:"";position:absolute;inset:50% 0 auto;border-top:1px solid #16191e90}
+.widget .clock-led{color:#ff6b58}
+.led-digit{display:inline-block;position:relative;width:.50em;height:.82em;margin:0 .035em;vertical-align:-.02em}
+.led-digit i{position:absolute;background:currentColor;border-radius:.025em;opacity:.16}
+.led-digit .led-a,.led-digit .led-d,.led-digit .led-g{left:13%;width:74%;height:9%}
+.led-a{top:0}.led-d{bottom:0}.led-g{top:45.5%}
+.led-digit .led-b,.led-digit .led-c,.led-digit .led-e,.led-digit .led-f{width:13%;height:36%}
+.led-b,.led-f{top:9%}.led-c,.led-e{bottom:9%}.led-b,.led-c{right:0}.led-e,.led-f{left:0}
+.led-digit[data-segments*="a"] .led-a,.led-digit[data-segments*="b"] .led-b,
+.led-digit[data-segments*="c"] .led-c,.led-digit[data-segments*="d"] .led-d,
+.led-digit[data-segments*="e"] .led-e,.led-digit[data-segments*="f"] .led-f,
+.led-digit[data-segments*="g"] .led-g{opacity:1;box-shadow:0 0 .11em currentColor}
+.widget .clock-crt .clock-time{color:#c8ebff;font-family:Menlo,monospace;text-shadow:0 0 .12em #66c3ef;background:repeating-linear-gradient(transparent 0 3px,#06203352 4px 5px)}
+.widget .clock-ink .clock-time{color:#ffebcc;font-family:"Marker Felt",cursive;text-shadow:.035em .025em #ad5945;transform:rotate(-3deg)}
+.widget .clock-phosphor .clock-time{color:#a1f0a6;font-family:Menlo,monospace;text-shadow:0 0 .07em #58df78}
+.widget .clock-brass .clock-time{color:#ffd5a0;font-family:Georgia,serif;text-shadow:.02em .02em #62401d}
