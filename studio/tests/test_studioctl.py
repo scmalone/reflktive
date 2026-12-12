@@ -418,7 +418,7 @@ def test_restart_times_out_cleans_its_job_and_preserves_existing_log(tmp_path: P
     log = Path(env["THERMALRIGHT_STUDIO_LOG"])
     log.write_text("previous startup details\n", encoding="utf-8")
     write_executable(Path(env["PATH"].split(":", 1)[0]) / "sleep", "exit 0\n")
-    env.update(FAKE_CURL_NEVER="1")
+    env.update(FAKE_CURL_NEVER="1", THERMALRIGHT_STUDIO_STARTUP_CHECKS="5")
     result = run_studioctl("restart", env=env)
     assert result.returncode == 1
     assert "STARTUP_TIMEOUT" in result.stderr

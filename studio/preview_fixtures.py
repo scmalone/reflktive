@@ -78,7 +78,16 @@ _SYSTEM_NORMAL = {
         "battery": {"percent": 65, "plugged": False, "minutes_left": 159},
         "disk": {"percent": 26.1, "free_gb": 690.2, "total_gb": 994.7},
         "network": {"down_bps": 1_250_000.0, "up_bps": 2_300.0},
-    }
+    },
+    # Synthetic trend lines for the preview only; the live source sends its
+    # own 32-sample history.
+    "history": {
+        "cpu": [22, 27, 31, 28, 34, 30],
+        "memory": [66, 67, 68, 68, 69, 70],
+        "battery": [66, 66, 65, 65, 65, 65],
+        "disk": [26.1, 26.1, 26.1, 26.1, 26.1, 26.1],
+        "network": [900000, 1100000, 980000, 1400000, 1200000, 1250000],
+    },
 }
 
 # The S04 hand fixture's network values; no threshold applies to it.

@@ -13,14 +13,25 @@ degrades the widget instead of killing the poll thread's cadence.
 
 Network rates are byte deltas between consecutive polls divided by the
 clock delta, so they are omitted on the first poll (no previous sample)
-and whenever the clock does not move forward. The source keeps no history:
-payloads are single samples (owner decision 2A).
+and whenever the clock does not move forward.
+
+The payload carries a short per-metric history (`data["history"]`) for the
+Observatory sparklines (2026-12-07). It is the last `HISTORY_SAMPLES`
+samples of the same numbers the tiles show, and a series appears only once
+it has two points: one point cannot draw a trend. The 2026-09-21 v1
+deferral (owner 2A, "the source keeps no poll history") is superseded for
+this display-only series; see `DECISIONS.md`.
 """
 from __future__ import annotations
 
 import time
 
 import psutil
+
+# Two minutes of polls at the 5 s cadence: long enough for a visible trend,
+# short enough to fit in the snapshot without a payload concern.
+HISTORY_SAMPLES = 32
+_SERIES = ("cpu", "memory", "disk", "battery", "network")
 
 
 def _round1(value: float) -> float:
@@ -39,12 +50,39 @@ class SystemSource:
         # Lazy first contact (contract, 2026-09-22): no psutil call before
         # the first poll(), which primes cpu_percent instead.
         self._primed = False
+        self._history: dict[str, list[float]] = {}
 
     def poll(self) -> dict:
         try:
-            return {"kind": "update", "payload": {"metrics": self._metrics()}}
+            metrics = self._metrics()
+            self._record(metrics)
+            payload = {"metrics": metrics}
+            history = self._history_payload()
+            if history:
+                payload["history"] = history
+            return {"kind": "update", "payload": payload}
         except Exception as exc:
             return {"kind": "error", "payload": {"message": str(exc)}}
+
+    def _record(self, metrics: dict) -> None:
+        for name in _SERIES:
+            entry = metrics.get(name)
+            if not isinstance(entry, dict):
+                continue
+            value = entry.get("down_bps") if name == "network" else entry.get("percent")
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            series = self._history.setdefault(name, [])
+            series.append(float(value))
+            del series[:-HISTORY_SAMPLES]
+
+    def _history_payload(self) -> dict:
+        # A one-point series draws nothing, so it is not sent.
+        return {
+            name: list(values)
+            for name, values in self._history.items()
+            if len(values) >= 2
+        }
 
     def _metrics(self) -> dict:
         ps = self._ps

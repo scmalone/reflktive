@@ -6,7 +6,6 @@ object exposing the six functions the source calls. `SystemSource` (and
 the module, each test fails on its own missing name instead of the whole
 file failing to collect.
 """
-import pytest
 
 
 class FakeVM:
@@ -279,3 +278,71 @@ def test_demo_system_source_is_in_the_demo_list():
     system = [s for s in sources if isinstance(s, DemoSystemSource)]
     assert len(system) == 1
     assert system[0].source_id == "system"
+
+
+# --- display history (Observatory sparklines, 2026-12-07) --------------------
+
+
+def test_history_appears_once_a_series_has_two_points():
+    clock = StepClock(1000.0)
+    ps = FakePS()
+    source = make_source(ps, clock=clock)
+    first = source.poll()["payload"]
+    assert "history" not in first  # one sample cannot draw a trend
+
+    clock.now = 1005.0
+    ps.net = FakeNet(sent=1_011_500, recv=3_250_000)
+    second = source.poll()["payload"]
+    # CPU's first reading is withheld (the priming poll), so its series has
+    # one point here and is not sent yet.
+    assert second["history"] == {
+        "memory": [90.0, 90.0],
+        "disk": [26.1, 26.1],
+        "battery": [65.5, 65.5],
+    }
+
+    clock.now = 1010.0
+    ps.net = FakeNet(sent=1_023_000, recv=4_500_000)
+    third = source.poll()["payload"]
+    assert third["history"]["cpu"] == [42.4, 42.4]
+    assert third["history"]["network"] == [250000.0, 250000.0]
+
+
+def test_history_uses_the_numbers_the_tiles_show():
+    source = make_source(clock=StepClock(1000.0))
+    source.poll()  # primes CPU and records the other three
+    for _ in range(2):
+        history = source.poll()["payload"]["history"]
+    assert history["cpu"] == [42.4, 42.4]  # _round1 of 42.36, not 42.36
+    assert history["memory"] == [90.0, 90.0, 90.0]  # 90.04 rounded
+    assert history["disk"] == [26.1, 26.1, 26.1]
+
+
+def test_history_keeps_the_last_32_samples():
+    clock = StepClock(1000.0)
+    source = make_source(clock=clock)
+    for _ in range(41):
+        source.poll()
+        clock.now += 5
+    history = source.poll()["payload"]["history"]
+    assert history
+    assert all(len(values) == 32 for values in history.values())
+
+
+def test_history_is_its_own_payload_key_not_part_of_metrics():
+    source = make_source(clock=StepClock(1000.0))
+    source.poll()
+    payload = source.poll()["payload"]
+    assert set(payload) == {"metrics", "history"}
+    assert all("history" not in entry for entry in payload["metrics"].values())
+
+
+def test_an_error_event_carries_no_history():
+    ps = FakePS()
+
+    def boom():
+        raise RuntimeError("sensors exploded")
+
+    ps.virtual_memory = boom
+    source = make_source(ps, clock=StepClock(1000.0))
+    assert source.poll() == {"kind": "error", "payload": {"message": "sensors exploded"}}

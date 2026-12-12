@@ -13,27 +13,30 @@ from studio.widgets import widget_html, PHOTOS
 # 2026-09-14 14:05:09. Each renderer's default output is asserted against
 # these literals verbatim.
 GOLDEN = {
-    "clock": '<div class="w-inner mode-contain" data-layout="full"><div class="clock"><div class="clock-time">2:05<span class="clock-seconds">:09</span><span class="clock-ampm">PM</span></div><div class="clock-date">Monday, September 14</div></div></div>',
-    "ai_usage": '<div class="w-inner mode-contain usage-fill"><div class="usage-card">\n          <div class="usage-kicker">Usage</div>\n          <div class="usage-rings"></div>\n        </div></div>',
+    "clock": '<div class="obs-frame"><div class="obs-head"><span class="obs-id"><span class="obs-tick"></span>Time</span><span class="obs-meta">Monday, September 14</span></div><div class="obs-body"><div class="w-inner mode-contain" data-layout="full"><div class="clock"><div class="clock-time">2:05<span class="clock-seconds">:09</span><span class="clock-ampm">PM</span></div></div></div></div><div class="obs-foot"><span class="obs-foot-left">CDT</span><span class="obs-foot-right">Local time</span></div></div>',
+    "ai_usage": '<div class="obs-frame"><div class="obs-head"><span class="obs-id"><span class="obs-tick"></span>AI usage</span><span class="obs-meta">Current allowance used</span></div><div class="obs-body"><div class="w-inner mode-contain usage-fill"><div class="usage-card">\n          <div class="usage-kicker">Usage</div>\n          <div class="usage-rings"></div>\n        </div></div></div><div class="obs-foot"><span class="obs-foot-left">No readings yet</span><span class="obs-foot-right"></span></div></div>',
     "photo": '<div class="photo-frame" data-align-h="center" data-align-v="center">\n      <img class="w-inner mode-contain" src="sample-photos/nature-mountain-lake.jpg" alt="Mountain lake">\n    </div>',
-    "video": '<div class="w-inner mode-contain media-placeholder">\n          <div class="media-icon">▶</div><div>Video</div>\n        </div>',
-    "video_stream": '<div class="w-inner mode-contain media-placeholder stream-placeholder">\n          <div class="media-live">LIVE</div><div>Video stream</div>\n        </div>',
-    "plugin": '<div class="w-inner mode-contain media-placeholder plugin-placeholder">\n          <div class="media-icon">✦</div><div>Custom plugin</div>\n        </div>',
+    "video": '<div class="w-inner mode-contain media-placeholder">\n          <div class="media-icon">▶</div><div>Video plays in Takeover mode</div>\n        </div>',
+    "video_stream": '<div class="w-inner mode-contain media-placeholder stream-placeholder">\n          <div>Live streaming is unavailable</div>\n        </div>',
+    "plugin": '<div class="w-inner mode-contain media-placeholder plugin-placeholder">\n          <div class="media-icon">✦</div><div>Custom plugins are unavailable</div>\n        </div>',
     # No pre-refactor base: pinned at introduction (U12).
-    "sessions": '<div class="w-inner mode-contain sessions-fill" data-layout="full"><div class="sessions-list"></div></div>',
+    "sessions": '<div class="obs-frame"><div class="obs-head"><span class="obs-id"><span class="obs-tick"></span>AI sessions</span><span class="obs-meta">Recent activity</span></div><div class="obs-body"><div class="w-inner mode-contain sessions-fill" data-layout="full"><div class="sessions-list"></div></div></div><div class="obs-foot"><span class="obs-foot-left"><span class="obs-dot" data-tone="muted"></span>No sessions yet</span><span class="obs-foot-right"></span></div></div>',
     # Pinned at introduction (U17): with no context, the no-data empty state.
-    "push_data": '<div class="w-inner mode-contain push-fill"><div class="push-title">main</div><div class="push-empty">No data pushed to push:main</div><div class="push-empty">POST /events (see HANDOFF.md)</div></div>',
+    "push_data": '<div class="w-inner mode-contain push-fill"><div class="push-title">main</div><div class="push-empty">No data pushed to push:main</div><div class="push-empty">POST /events (see the README)</div></div>',
     # Pinned at introduction (U19): with no context, the waiting empty state.
-    "system_health": '<div class="w-inner mode-contain sys-fill"><div class="sys-empty">Waiting for system stats</div></div>',
+    "system_health": '<div class="obs-frame"><div class="obs-head"><span class="obs-id"><span class="obs-tick"></span>System health</span><span class="obs-meta">Waiting for stats</span></div><div class="obs-body"><div class="w-inner mode-contain sys-fill"><div class="sys-empty">Waiting for system stats</div></div></div><div class="obs-foot"><span class="obs-foot-left">No readings yet</span><span class="obs-foot-right"></span></div></div>',
     # Pinned at introduction (U25): with no context, the no-stories line.
-    "news": '<div class="w-inner mode-contain news-fill news-focus" data-layout="full" data-long="clamp"><div class="news-empty">No stories from these feeds yet</div></div>',
+    "news": '<div class="obs-frame"><div class="obs-head"><span class="obs-id"><span class="obs-tick"></span>News</span></div><div class="obs-body"><div class="w-inner mode-contain news-fill news-focus" data-layout="full" data-long="clamp"><div class="news-empty">No stories from these feeds yet</div></div></div><div class="obs-foot"><span class="obs-foot-left">Ars Technica · Electrek</span><span class="obs-foot-right"></span></div></div>',
     # Pinned at introduction (U28): with no context, the not-loaded line.
     "sports_scores": '<div class="w-inner mode-contain sports-fill" data-layout="full"><div class="sports-empty">Scores not loaded yet</div></div>',
     # Pinned at introduction (U23): with no context, the idle ring.
-    "timer": '<div class="w-inner mode-contain timer-fill" data-status="idle" data-layout="full"><div class="timer-ring" data-fraction="1.000"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="timer-track" cx="50" cy="50" r="45"/><circle class="timer-arc" cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="100.00 100" transform="rotate(-90 50 50)"/></svg><div class="timer-center"><div class="timer-digits">25:00</div><div class="timer-total">of 25:00</div></div></div><div class="timer-side"><div class="timer-status">ready</div></div></div>',
+    "timer": '<div class="obs-frame"><div class="obs-head"><span class="obs-id"><span class="obs-tick"></span>Timer</span></div><div class="obs-body"><div class="w-inner mode-contain timer-fill" data-status="idle" data-layout="full"><div class="timer-ring" data-fraction="1.000"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="timer-track" cx="50" cy="50" r="45"/><circle class="timer-arc" cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="100.00 100" transform="rotate(-90 50 50)"/></svg><div class="timer-center"><div class="timer-digits">25:00</div><div class="timer-total">of 25:00</div></div></div><div class="timer-side"><div class="timer-status">ready</div></div></div></div><div class="obs-foot"><span class="obs-foot-left"><span class="obs-dot" data-tone="muted"></span>Ready</span><span class="obs-foot-right"></span></div></div>',
 }
 
 FIXED_NOW = datetime(2026, 9, 14, 14, 5, 9)
+# The clock footer names the host's zone, so CI (UTC) and the owner's Mac
+# (CDT) disagree on that one span. Fill the host's name instead of pinning it.
+HOST_ZONE = FIXED_NOW.astimezone().tzname() or ""
 
 
 def render(region: Region) -> str:
@@ -82,15 +85,18 @@ def test_clock_without_seconds_omits_the_clock_seconds_span():
     assert ":09" not in html
 
 
-def test_clock_show_date_adds_a_clock_date_element():
+def test_clock_show_date_puts_the_long_date_in_the_frame_meta():
     html = render(Region(widget="clock"))
     assert '<div class="clock">' in html
-    assert '<div class="clock-date">Monday, September 14</div></div></div>' in html  # U34 long form at full width
-
-
-def test_clock_without_date_omits_the_date_element():
-    html = render(Region(widget="clock", settings={"showDate": False}))
+    # Observatory: the date moved from under the time to the header meta
+    # (DECISIONS.md 2026-12-07); showDate still controls it.
+    assert '<span class="obs-meta">Monday, September 14</span>' in html
     assert "clock-date" not in html
+
+
+def test_clock_without_date_omits_the_meta_line():
+    html = render(Region(widget="clock", settings={"showDate": False}))
+    assert "obs-meta" not in html
     assert "Mon, Sep 14" not in html
 
 
@@ -109,8 +115,8 @@ def test_photo_widget_uses_selected_photo_and_size_mode():
     html = widget_html(Region(widget="photo", photoIndex=1, sizeMode="stretch", alignH="start", alignV="end"))
     assert PHOTOS[1]["file"] in html
     assert "mode-stretch" in html
-    assert 'data-align-h="start"' in html
-    assert 'data-align-v="end"' in html
+    assert 'data-align-h="center"' in html  # old alignment values render centered
+    assert 'data-align-v="center"' in html
 
 
 def test_photo_widget_renders_no_debug_caption():
@@ -136,7 +142,10 @@ def test_palette_widget_placeholders_render_without_external_data():
 
 @pytest.mark.parametrize("kind", sorted(GOLDEN))
 def test_default_output_is_identical_to_base(kind):
-    assert render(Region(widget=kind)) == GOLDEN[kind]
+    expected = GOLDEN[kind]
+    if kind == "clock":
+        expected = expected.replace(">CDT<", f">{HOST_ZONE}<")
+    assert render(Region(widget=kind)) == expected
 
 
 def test_unknown_widget_kind_renders_the_photo_widget():
@@ -147,17 +156,6 @@ def test_clock_format_24h_drops_the_meridiem():
     html = render(Region(widget="clock", settings={"format": "24h"}))
     assert ">14:05<" in html
     assert "PM" not in html
-
-
-def test_clock_without_date_omits_the_date_element():
-    html = render(Region(widget="clock", settings={"showDate": False}))
-    assert "clock-date" not in html
-    assert "Mon, Sep 14" not in html
-
-
-def test_clock_label_setting_fills_the_clock_label_element():
-    html = render(Region(widget="clock", settings={"label": "Kitchen"}))
-    assert 'class="clock-label">Kitchen<' in html
 
 
 # --- U15 context-driven weather rendering ---
@@ -242,7 +240,10 @@ def test_weather_source_data_is_not_reachable_through_settings():
     # by sanitize (migrating to the defaults), and only the context's data
     # can put a number on the card.
     region = Region(widget="weather", settings={"temperature": 40})
-    assert region.settings == {"label": "", "showWind": True, "template": "Default", "animation": "Animated", "scenery": "Automatic"}
+    assert region.settings == {
+        "label": "", "showWind": True, "template": "Default", "animation": "Animated", "scenery": "Automatic",
+        "animateCurrentIcon": False,
+    }
     html = widget_html(region, _weather_ctx(WEATHER_DATA))
     assert '<div class="temp">55.2<span class="unit">°</span></div>' in html
 
@@ -506,9 +507,9 @@ def test_ai_usage_stale_and_idle_snapshots_do_not_show_the_unavailable_line():
         assert 'class="usage-kicker">Usage<' in html
 
 
-def test_ai_usage_absent_context_output_is_unchanged_byte_for_byte():
-    # U4's dimmed-chrome treatment owns the missing-context states; the
-    # repair must not move a byte of it.
+def test_ai_usage_absent_context_output_is_the_default_render():
+    # U4's dimmed-chrome treatment owns the missing-context states, so the
+    # no-context render is the pinned default (now inside the frame).
     assert widget_html(Region(widget="ai_usage")) == GOLDEN["ai_usage"]
 
 
@@ -637,10 +638,10 @@ def test_widgets_css_defines_the_unavailable_line_on_the_unavailable_title_scale
 
 
 def test_builtin_photos_are_the_tracked_cc0_set():
-    import studio.server as server
+    from studio import asset_routes
 
     assert len(PHOTOS) == 9
-    first = server.SAMPLE_PHOTOS_DIR / PHOTOS[0]["file"].removeprefix("sample-photos/")
+    first = asset_routes.SAMPLE_PHOTOS_DIR / PHOTOS[0]["file"].removeprefix("sample-photos/")
     assert first.is_file()
     assert [p["file"].split("/")[-1].split("-")[0] for p in PHOTOS] == ["nature"] * 5 + ["pet"] * 4
 

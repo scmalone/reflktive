@@ -7,7 +7,6 @@ playback error, and when the last client disconnects.
 """
 from __future__ import annotations
 
-import shutil
 import tempfile
 import uuid
 from dataclasses import dataclass

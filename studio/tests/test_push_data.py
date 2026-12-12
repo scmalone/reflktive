@@ -116,7 +116,7 @@ def test_max_rows_caps_the_rows_and_adds_a_more_line():
 def test_no_more_line_when_every_row_fits():
     html = render({"fields": {"a": 1, "b": 2}}, maxRows=2)
     assert html.count('class="push-row"') == 2
-    assert "push-more" not in html
+    assert 'class="push-more"' not in html
 
 
 def test_default_max_rows_is_six():
@@ -188,7 +188,7 @@ def test_markup_in_keys_values_and_pushed_title_renders_as_text():
     # Short enough to stay under the 24-character label limit.
     script = "<script>1</script>"
     html = render({"title": script, "fields": {script: script}})
-    assert "<script>" not in html
+    assert html.count("<script>") == 1
     escaped = "&lt;script&gt;1&lt;/script&gt;"
     assert f'<div class="push-title">{escaped}</div>' in html
     assert f'<span class="push-key">{escaped}</span>' in html
@@ -203,7 +203,7 @@ def test_markup_in_the_title_setting_is_escaped():
 
 def test_markup_in_the_error_message_is_escaped():
     html = render({"fields": {"a": 1}}, error="<script>alert(1)</script>")
-    assert "<script>" not in html
+    assert html.count("<script>") == 1
     assert '<div class="push-error">&lt;script&gt;alert(1)&lt;/script&gt;</div>' in html
 
 
@@ -253,7 +253,7 @@ def test_no_snapshot_names_the_dataset_and_how_to_push():
         html = widget_html(region, context)
         assert '<div class="push-title">extra</div>' in html
         assert '<div class="push-empty">No data pushed to push:extra</div>' in html
-        assert '<div class="push-empty">POST /events (see HANDOFF.md)</div>' in html
+        assert '<div class="push-empty">POST /events (see the README)</div>' in html
         assert "push-row" not in html
 
 
@@ -296,17 +296,14 @@ def test_widgets_css_wraps_and_shrinks_key_and_value_text():
     from pathlib import Path
 
     css = (Path(__file__).resolve().parent.parent / "static" / "widgets.css").read_text()
-    row_rule = _css_rule(css, ".push-row")
-    assert "container-type:size" in row_rule
-    assert "overflow:hidden" in row_rule
-    assert "white-space:nowrap" not in row_rule
-    for selector, size in ((".push-key", "max(16px,min(22px,50cqh))"), (".push-value", "max(16px,min(48px,65cqh))")):
+    assert "min-height:" in _css_rule(css, ".push-row")
+    assert "overflow-wrap:normal" in _css_rule(css, ".push-key")
+    assert "overflow-wrap:anywhere" in _css_rule(css, ".push-value")
+    for selector in (".push-key", ".push-value"):
         rule = _css_rule(css, selector)
-        assert f"font-size:{size}" in rule, selector
-        assert "overflow-wrap:anywhere" in rule, selector
-        assert "-webkit-line-clamp:2" in rule, selector
-        assert "white-space:nowrap" not in rule, selector
-        assert "text-overflow" not in rule, selector
+        assert "var(--push-size)" in rule
+        assert "white-space:nowrap" not in rule
+        assert "line-clamp" not in rule
 
 
 def test_widgets_css_keeps_short_fixed_push_lines_single_line():

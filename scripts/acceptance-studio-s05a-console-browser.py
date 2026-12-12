@@ -26,7 +26,7 @@ The Console must show the accepted selected/live truth
      a device-only change updates the bar with no tier change. A ladder that
      reports no slot reads Display unknown.
   9. Keyboard access: digits select a scene, the mode switch is operable.
- 10. Workbench has no slot switch and mirrors the shared selected draft.
+ 10. A second editor tab mirrors the shared selected draft.
  11. Existing placement, drag and media behavior still works in Edit mode, and
      a video takeover reports Video playing with the scene underneath.
 
@@ -201,6 +201,9 @@ def studio_server(port: int, root: Path, *, slots: list, panel: bool = True,
         sources=[],
         scene_tick_seconds=tick,
         rules_path=rules_path,
+        # Production always has a provider manager; without one /providers
+        # 404s and the Sources space exercises only its failure path.
+        providers_state_path=data / "providers-state.json",
         **extra,
     )
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
@@ -240,23 +243,21 @@ def publish_frames(console: "Client", attempts: int = 8) -> None:
 class Client:
     """One browser page, its websocket frame log, and the ops it sent."""
 
-    def __init__(self, browser, base: str, errors: list[str], variant: str = "console") -> None:
-        self.name = variant
+    def __init__(self, browser, base: str, errors: list[str], name: str = "console") -> None:
+        self.name = name
         self.frames: list[dict] = []
         self.sent: list[dict] = []
         self.page = browser.new_page(viewport={"width": 1440, "height": 900})
         # This gate drives the legacy Console, which Open canvas moved behind Debug.
         self.page.add_init_script("localStorage.setItem('thermalright.studio.debug', '1')")
-        self.page.on("pageerror", lambda exc: errors.append(f"{variant} pageerror: {exc}"))
+        self.page.on("pageerror", lambda exc: errors.append(f"{name} pageerror: {exc}"))
         self.page.on(
             "console",
-            lambda msg: errors.append(f"{variant} console error: {msg.text}") if msg.type == "error" else None,
+            lambda msg: errors.append(f"{name} console error: {msg.text}") if msg.type == "error" else None,
         )
         self.page.on("websocket", self._watch)
-        suffix = "" if variant == "console" else "?variant=workbench"
-        self.page.goto(f"{base}/{suffix}", wait_until="load")
-        if variant == "console":
-            self.page.wait_for_selector(".layout-control", timeout=SETTLE_SECONDS * 1000)
+        self.page.goto(f"{base}/", wait_until="load")
+        self.page.wait_for_selector(".layout-control", timeout=SETTLE_SECONDS * 1000)
         self.page.wait_for_function("() => !!scene && !!liveSrc", timeout=SETTLE_SECONDS * 1000)
 
     def _watch(self, ws) -> None:
@@ -300,8 +301,8 @@ class Client:
         self.page.close()
 
 
-def open_client(browser, base: str, errors: list[str], variant: str = "console") -> Client:
-    return Client(browser, base, errors, variant)
+def open_client(browser, base: str, errors: list[str], name: str = "console") -> Client:
+    return Client(browser, base, errors, name)
 
 
 def wait_truth(client: Client, expression: str, description: str) -> None:
@@ -311,7 +312,7 @@ def wait_truth(client: Client, expression: str, description: str) -> None:
         raise AcceptanceFailure(f"truth bar never satisfied {description!r}: {exc}") from exc
 
 
-# --- group A: rail truth, editor-only selection, modes, keyboard, Workbench ---
+# --- group A: rail truth, editor-only selection, modes, keyboard, second tab ---
 
 
 def group_a(browser, base: str, sink: Sink, screens: Path) -> None:
@@ -540,7 +541,7 @@ def group_a(browser, base: str, sink: Sink, screens: Path) -> None:
                 "a mode switch took focus out of the settings field being edited")
         require("half typed" in console.js("() => document.activeElement?.value || ''"),
                 "a mode switch discarded the half-typed value")
-        # Leave the group clean for the keyboard and Workbench checks.
+        # Leave the group clean for the keyboard and second-tab checks.
         console.page.click("#discardScene")
         console.wait("() => !dirty")
         log("A3b passed: the toggle stayed a no-op with a dirty draft, an active override and focus mid-edit")
@@ -560,22 +561,20 @@ def group_a(browser, base: str, sink: Sink, screens: Path) -> None:
         console.wait("() => sceneSlots.selected === 1")
         log("A4 passed: digit keys select editor-only; the mode switch works from the keyboard")
 
-        # 7. Workbench has no slot switch and mirrors the shared selected draft.
-        workbench = open_client(browser, base, errors, "workbench")
+        # 7. A second editor tab mirrors the shared selected draft.
+        other = open_client(browser, base, errors, "second tab")
         try:
-            require(workbench.page.query_selector(".layout-control") is None, "Workbench has a scene rail")
-            require(workbench.page.query_selector(".scene-slot-switch") is None, "Workbench has a slot switch")
             console.page.click('.scene-slot-switch[data-scene-slot="3"]')
             console.wait("() => sceneSlots.selected === 3")
-            workbench.wait("() => sceneSlots.selected === 3")
-            require(workbench.js("() => JSON.stringify(scene)") == console.js("() => JSON.stringify(scene)"),
-                    "Workbench does not mirror the shared selected draft")
-            workbench.wait("() => !!editorSrc")
-            require(workbench.js("() => editorSrc") == console.js("() => editorSrc"),
+            other.wait("() => sceneSlots.selected === 3")
+            require(other.js("() => JSON.stringify(scene)") == console.js("() => JSON.stringify(scene)"),
+                    "the second tab does not mirror the shared selected draft")
+            other.wait("() => !!editorSrc")
+            require(other.js("() => editorSrc") == console.js("() => editorSrc"),
                     "the two clients do not share one editor preview")
-            log("A5 passed: Workbench has no slot switch and mirrors the shared selected draft")
+            log("A5 passed: a second tab mirrors the shared selected draft")
         finally:
-            workbench.close()
+            other.close()
 
         # 8. A ladder that reports no slot says so, and an agent notice outranks
         # a recorded manual-override tier in the heading and the cause alike
@@ -810,8 +809,12 @@ def group_d(browser, base: str, sink: Sink, screens: Path) -> None:
     console = open_client(browser, base, errors)
     try:
         # Tap to place.
-        # S06: the widget strip became the Add widget browser; open it first.
+        # S06: the Add widget browser offers working media.
         console.page.click("#addWidgetOpen")
+        require(console.page.locator('.palette-card[data-widget="video"]').is_visible(),
+                "local video is missing from the widget browser")
+        require(console.page.locator('.palette-card[data-widget="video_stream"], .palette-card[data-widget="plugin"]').count() == 0,
+                "an unavailable widget appears in Add widget")
         console.page.click('.palette-card[data-widget="photo"]')
         console.page.wait_for_selector('.placement-popover[data-place-widget="photo"]', timeout=8000)
         console.page.click('.placement-popover [data-place="left"]')
@@ -1039,7 +1042,7 @@ def main() -> int:
     log("PASSED: rail truth, editor-only selection, dirty Edit under a live rule, Save/Discard, "
         "dirty Show and Resume, Edit/Live no-op (clean, dirty, override, mid-edit), unavailable "
         "preview, delivery truth (acknowledged, none, stale), video-takeover truth, keyboard, "
-        "Workbench mirror, placement/drag/media")
+        "second-tab mirror, placement/drag/media")
     return 0
 
 

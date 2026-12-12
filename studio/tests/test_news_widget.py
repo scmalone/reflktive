@@ -94,7 +94,8 @@ def test_spec_settings():
 
 def test_focus_root_and_layout():
     html = render()
-    assert html.startswith('<div class="w-inner mode-contain news-fill news-focus" data-layout="full" data-long="clamp">')
+    assert html.startswith('<div class="obs-frame">')
+    assert '<div class="w-inner mode-contain news-fill news-focus" data-layout="full" data-long="clamp">' in html
     assert 'data-layout="half"' in render(width_percent=50)
 
 
@@ -205,7 +206,7 @@ def test_no_usable_stories_says_so(data):
 
 def test_no_context_says_no_stories():
     html = widget_html(Region(widget="news"))
-    assert html.startswith('<div class="w-inner mode-contain news-fill news-focus"')
+    assert '<div class="w-inner mode-contain news-fill news-focus"' in html
     assert '<div class="news-empty">No stories from these feeds yet</div>' in html
 
 
@@ -245,7 +246,7 @@ def test_show_ages_off_removes_every_age():
 
 def test_rows_full_shows_five_and_half_four():
     full = render(look="rows")
-    assert full.startswith('<div class="w-inner mode-contain news-fill news-rows" data-layout="full" data-long="clamp">')
+    assert '<div class="w-inner mode-contain news-fill news-rows" data-layout="full" data-long="clamp">' in full
     assert full.count('class="news-row"') == 5
     assert render(look="rows", width_percent=50).count('class="news-row"') == 4
 
@@ -272,7 +273,8 @@ def test_roll_shows_masthead_lead_summary_meta_and_on_deck():
     base = 600.0 * 8 * 373_000  # multiple of 8 stories * 600 s
     stories = [dict(s, published=s["published"] - NOW + base) for s in eight()]
     html = render(stories, now=base, look="roll", masthead="Morning Wire")
-    assert html.startswith('<div class="w-inner mode-contain news-fill news-roll" data-layout="full" data-long="clamp">')
+    assert html.startswith('<div class="obs-frame">')
+    assert '<div class="w-inner mode-contain news-fill news-roll" data-layout="full" data-long="clamp">' in html
     assert '<div class="news-masthead">Morning Wire</div>' in html
     assert '<div class="news-lead">First story</div>' in html
     assert '<div class="news-summary">A summary sentence.</div>' in html

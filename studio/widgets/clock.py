@@ -5,6 +5,7 @@ from datetime import datetime
 
 from studio.scene import Region
 from studio.widget_specs import default_settings
+from studio.widgets.frame import frame
 
 
 _STYLES = {
@@ -57,23 +58,22 @@ def render_clock(region: Region, width_percent: int = 100) -> str:
         if settings["label"]
         else ""
     )
-    # U34: the long date at full width, the short one at half.
+    # U34: the long date at full width, the short one at half. Observatory:
+    # the date moved from under the time to the frame's meta line, where the
+    # u2 design puts it (DECISIONS.md 2026-12-07); showDate still controls it.
     full = width_percent >= 100
     date_format = "%A, %B %-d" if full else "%a, %b %-d"
-    date_html = (
-        f'<div class="clock-date">{now.strftime(date_format)}</div>'
-        if settings["showDate"]
-        else ""
-    )
+    date_text = now.strftime(date_format) if settings["showDate"] else ""
+    zone = now.astimezone().tzname() or ""
     # U21: size is a spec-bounded number (40..200); 100 emits nothing so the
     # default clock stays byte-identical.
     size = settings["size"]
     scale = f' style="--clock-scale:{size / 100:g}"' if size != 100 else ""
-    return (
+    body = (
         f'<div class="w-inner mode-{region.sizeMode}" data-layout="{"full" if full else "half"}">'
         f'<div class="clock{face}"{scale}>'
         f"{label_html}"
         f'<div class="clock-time"{accessible_time}>{_clock_digits(clock_time, style)}{seconds_html}{ampm_html}</div>'
-        f"{date_html}"
         f"</div></div>"
     )
+    return frame(body, title="Time", meta=date_text, foot_left=zone, foot_right="Local time")

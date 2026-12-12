@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "github-repo",
+  "title": "GitHub repo stats",
+  "request": {"url": "https://api.github.com/repos/{{setting:repo}}"},
+  "settings": [
+    {"key": "repo", "label": "Repository (owner/name)", "type": "text", "required": true,
+     "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"}
+  ],
+  "interval_seconds": 900,
+  "stale_after": 2700,
+  "map": {
+    "title": "{{setting:repo}}",
+    "fields": {"stars": "$.stargazers_count", "issues": "$.open_issues_count", "forks": "$.forks_count"}
+  }
+}

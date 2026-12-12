@@ -1,49 +1,31 @@
 from pathlib import Path
 
-import pytest
 from studio.scene import Canvas, Region, Scene, Split
 from studio.ops import apply_op
-from studio.templates import compose_scene_html, compose_canvas_html, compose_scene_thumbnail_html
+from studio.templates import compose_canvas_html, compose_scene_thumbnail_html
+from studio.tests.editor_source import editor_source
 
 
-def test_console_variant_contains_empty_drop_canvas_by_default():
-    scene = Scene.default()
-    html = compose_scene_html(scene, "A")
+def test_empty_scene_renders_the_drop_canvas_label():
+    html = compose_canvas_html(Scene.default())
     assert "empty-canvas-label" in html
-    assert "/static/console.css" in html
-    assert "/static/widgets.css" in html
 
 
-def test_console_variant_contains_one_full_screen_widget():
+def test_full_scene_renders_one_full_width_widget():
     scene = apply_op(Scene.default(), {"type": "dropWidget", "widget": "clock", "target": "center"})
-    html = compose_scene_html(scene, "A")
+    html = compose_canvas_html(scene)
     assert 'id="region-0"' in html
     assert "clock-time" in html
     assert 'style="flex:0 0 100%"' in html
-
-
-def test_workbench_variant_contains_two_regions():
-    scene = Scene.default()
-    scene = apply_op(scene, {"type": "dropWidget", "widget": "clock", "target": "left"})
-    scene = apply_op(scene, {"type": "dropWidget", "widget": "photo", "target": "right"})
-    html = compose_scene_html(scene, "B")
-    assert 'id="region-0"' in html
-    assert 'id="region-1"' in html
-    assert "/static/workbench.css" in html
 
 
 def test_split_percent_reflected_in_region_flex_style():
     scene = Scene.default()
     scene = apply_op(scene, {"type": "dropWidget", "widget": "clock", "target": "left"})
     scene = apply_op(scene, {"type": "dropWidget", "widget": "photo", "target": "right"})
-    html = compose_scene_html(scene, "A")
+    html = compose_canvas_html(scene)
+    assert 'id="region-1"' in html
     assert html.count("flex:0 0 50%") == 2
-
-
-def test_unknown_variant_raises():
-    scene = Scene.default()
-    with pytest.raises(ValueError):
-        compose_scene_html(scene, "Z")
 
 
 def test_compose_canvas_html_has_regions_and_widgets_css_only():
@@ -52,9 +34,7 @@ def test_compose_canvas_html_has_regions_and_widgets_css_only():
     assert 'id="region-0"' in html
     assert "/static/widgets.css" in html
     assert "console.css" not in html
-    assert "workbench.css" not in html
     assert 'class="A"' not in html
-    assert 'class="B"' not in html
     assert 'style="width:1280px;height:480px"' in html
 
 
@@ -107,7 +87,7 @@ def test_region_divs_carry_widget_class_and_alignment_attributes():
     assert 'data-align-v="center"' in html
 
 
-def test_region_div_reflects_non_default_alignment():
+def test_a_saved_scene_with_old_alignment_values_renders_centered():
     from dataclasses import replace
 
     scene = apply_op(Scene.default(), {"type": "dropWidget", "widget": "clock", "target": "center"})
@@ -115,7 +95,8 @@ def test_region_div_reflects_non_default_alignment():
         scene, regions=(replace(scene.regions[0], alignH="start", alignV="end"), None)
     )
     html = compose_canvas_html(scene)
-    assert 'id="region-0" data-align-h="start" data-align-v="end"' in html
+    assert 'id="region-0" data-align-h="center" data-align-v="center"' in html
+    assert 'data-align-h="start"' not in html
 
 
 def test_widgets_css_defines_bare_canvas_layout():
@@ -132,7 +113,7 @@ def test_widgets_css_scales_the_clock_from_one_variable():
     css = css_path.read_text()
     assert ":root{--clock-font-size:" in css
     # U21: the size setting multiplies through --clock-scale (default 1).
-    assert ".clock-time{font-size:calc(var(--clock-font-size) * var(--clock-scale, 1))" in css
+    assert "calc(var(--clock-font-size) * var(--clock-scale, 1)" in css
 
 
 def test_browser_preview_uses_landscape_panel_aspect_ratio_and_review_scale():
@@ -141,21 +122,20 @@ def test_browser_preview_uses_landscape_panel_aspect_ratio_and_review_scale():
     assert "aspect-ratio:8/3" in index
 
 
-def test_studio_defaults_to_console_and_keeps_workbench_as_reference():
+def test_studio_has_one_advanced_editor_and_no_ui_switch():
     index = (Path(__file__).resolve().parent.parent / "index.html").read_text()
-    app = (Path(__file__).resolve().parent.parent / "static" / "app.js").read_text()
-    assert 'href="/static/console.css"' in index
-    assert 'data-variant="A" aria-pressed="true"' in index
-    assert 'data-variant="B" aria-pressed="false"' in index
-    assert "const variantQueryNames = { a: 'A', console: 'A', b: 'B', workbench: 'B' }" in app
-    assert "url.searchParams.set('variant', 'workbench')" in app
+    app = editor_source()
+    assert 'id="console-css" rel="stylesheet" href="/static/console.css"' in index
+    assert "variant" not in index
+    assert "variant" not in app.replace("font-variant", "")
+    assert not (Path(__file__).resolve().parent.parent / "static" / "workbench.css").exists()
 
 
 def test_console_canvas_editor_contract_has_flat_strip_and_draft_controls():
     # U22: the grouped palette (Information/Media/Custom) became one flat
     # widget strip; the draft controls live in the canvas under-strip. The
     # drag/replace/remove and save/discard ops are unchanged.
-    app = (Path(__file__).resolve().parent.parent / "static" / "app.js").read_text()
+    app = editor_source()
     css = (Path(__file__).resolve().parent.parent / "static" / "console.css").read_text()
     assert "const PALETTE_GROUPS" not in app
     # S06: the flat strip became the Add Widget browser (search over the registry).

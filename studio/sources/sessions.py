@@ -33,8 +33,6 @@ STATUS_DONE = "done"
 STATUS_ENDED = "ended"
 STATUS_WORKING = "working"
 
-ROW_FIELDS = ("harness", "model", "session_name")
-
 
 class SessionsSource:
     source_id = "sessions"

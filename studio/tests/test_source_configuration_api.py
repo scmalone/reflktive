@@ -55,7 +55,7 @@ def test_malformed_existing_source_settings_are_not_overwritten(tmp_path, monkey
 
 
 def test_geocoder_is_bounded_and_foreign_origins_are_refused(tmp_path, monkeypatch):
-    from studio import server
+    from studio.sources import weather_places
 
     calls = []
 
@@ -80,7 +80,7 @@ def test_geocoder_is_bounded_and_foreign_origins_are_refused(tmp_path, monkeypat
         calls.append((url, timeout))
         return Response()
 
-    monkeypatch.setattr(server.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(weather_places.urllib.request, "urlopen", fake_urlopen)
     app = create_app(SceneStore(path=tmp_path / "scene.json"), sources=[], scene_tick_seconds=0)
     with TestClient(app, base_url="http://127.0.0.1") as client:
         foreign = client.get("/source-settings/weather/search?q=Austin", headers={"Origin": "https://attacker.example"})
@@ -95,3 +95,57 @@ def test_geocoder_is_bounded_and_foreign_origins_are_refused(tmp_path, monkeypat
     assert parse_qs(urlsplit(url).query)["count"] == ["5"]
     assert timeout == 5
     assert calls[1] == ("read", 65537)
+
+
+def test_gary_photo_requires_opt_in_and_disappears_when_disabled(tmp_path, monkeypatch):
+    import base64
+    from hashlib import sha256
+
+    from studio.sources import locale_photo
+
+    monkeypatch.setenv("THERMALRIGHT_DISPLAY_DATA_DIR", str(tmp_path))
+    source = OpenMeteoSource(fetch_json=lambda _: RECORDED)
+    calls = []
+    jpeg = b"sample JPEG bytes for the local route"
+    photo = {
+        "key": sha256(jpeg).hexdigest(), "artist": "WeaponizingArchitecture",
+        "license": "CC BY-SA 4.0", "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Gary,_Indiana_(2022).jpg",
+    }
+
+    def lookup(title, geonames):
+        calls.append((title, geonames))
+        return {"photo": photo, "image": base64.b64encode(jpeg).decode("ascii")}
+
+    monkeypatch.setattr(locale_photo, "_lookup", lookup)
+    app = create_app(SceneStore(path=tmp_path / "scene.json"), sources=[source], scene_tick_seconds=0)
+    config = {"location": "41.59,-87.35", "place": "Gary, Indiana",
+              "photo_city": ["Gary, Indiana", 4920607]}
+    path = f"/weather-photo/{photo['key']}"
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        assert client.post("/source-settings/weather", json=config).status_code == 200
+        assert "locale_photo" not in source.poll()["payload"]
+        assert calls == []
+        assert client.get(path).status_code == 404
+
+        config["online_photo"] = True
+        assert client.post("/source-settings/weather", json=config).status_code == 200
+        deadline = time.monotonic() + 3
+        payload = {}
+        while time.monotonic() < deadline:
+            snapshot = client.get("/sources").json()["sources"]["weather"]
+            payload = snapshot.get("data") or {}
+            if payload.get("locale_photo") == photo:
+                break
+            time.sleep(0.01)
+        assert payload["place"] == "Gary, Indiana"
+        assert payload.get("locale_photo") == photo
+        assert calls == [("Gary, Indiana", 4920607)]
+        response = client.get(path)
+        assert response.content == jpeg
+        assert response.headers["content-type"] == "image/jpeg"
+
+        config["online_photo"] = False
+        assert client.post("/source-settings/weather", json=config).status_code == 200
+        assert client.get(path).status_code == 404
+        assert "locale_photo" not in source.poll()["payload"]

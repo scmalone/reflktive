@@ -331,6 +331,7 @@ def run(fixture_arg: str | None, port: int, headed: bool) -> None:
                     try:
                         page.goto(f"http://127.0.0.1:{scenario_port}/")
                         # Video controls are available in the Debug editor.
+                        page.click(".oc-menu summary", timeout=15000)
                         page.click("#debugSwitch", timeout=15000)
                         page.click("#addWidgetOpen", timeout=15000)
                         page.click('.palette-card[data-widget="video"]')

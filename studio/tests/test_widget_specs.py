@@ -10,13 +10,13 @@ from studio.widget_specs import (
     sanitize_settings,
     validate_setting,
 )
+from studio.tests.editor_source import editor_source
 
 STUDIO_DIR = Path(__file__).resolve().parents[1]
 
 
 def test_widget_kinds_match_the_console_palette_line():
-    first_line = (STUDIO_DIR / "static" / "app.js").read_text().splitlines()[0]
-    kinds = set(re.findall(r"'([a-z_]+)'", first_line))
+    kinds = set(re.findall(r"'([a-z_]+)'", _app_js_list("WIDGET_KINDS")))
     assert kinds == set(WIDGET_KINDS)
 
 
@@ -36,7 +36,7 @@ def test_default_settings_fill_every_field_of_the_kind():
     }
     assert default_settings("weather") == {
         "label": "",
-        "showWind": True, "template": "Default", "animation": "Animated", "scenery": "Automatic",
+        "showWind": True, "animateCurrentIcon": False, "template": "Default", "animation": "Animated", "scenery": "Automatic",
     }
     assert default_settings("ai_usage") == {"label": "Usage", "pageSeconds": 10}
     assert default_settings("photo") == {}
@@ -87,7 +87,7 @@ def test_validate_setting_rejects_control_characters(value):
 
 
 @pytest.mark.parametrize("value", [1, 0, "true", None])
-def test_validate_setting_rejects_non_booleans(value):
+def test_validate_setting_rejects_non_booleans_for_weather(value):
     with pytest.raises(ValueError):
         validate_setting("weather", "showWind", value)
 
@@ -123,7 +123,7 @@ def test_dropped_weather_setting_keys_sanitize_to_defaults():
     cleaned = sanitize_settings(
         "weather", {"place": "Paris", "temperature": 40, "summary": "Sunny", "label": "Home"}
     )
-    assert cleaned == {"label": "Home", "showWind": True, "template": "Default", "animation": "Animated", "scenery": "Automatic"}
+    assert cleaned == {"label": "Home", "showWind": True, "animateCurrentIcon": False, "template": "Default", "animation": "Animated", "scenery": "Automatic"}
 
 
 @pytest.mark.parametrize("value", ["h24", "12", "", None, 12, True])
@@ -133,7 +133,7 @@ def test_validate_setting_rejects_values_outside_the_choices(value):
 
 
 @pytest.mark.parametrize("value", [1, 0, "true", None])
-def test_validate_setting_rejects_non_booleans(value):
+def test_validate_setting_rejects_non_booleans_for_clock(value):
     with pytest.raises(ValueError):
         validate_setting("clock", "showSeconds", value)
 
@@ -361,14 +361,14 @@ def test_bound_source_id_for_push_data_is_none_for_an_empty_or_invalid_value(val
     assert bound_source_id("push_data", {"dataset": value}) is None
 
 
-# --- U17: Console parity (studio/static/app.js lists vs the server) ---
+# --- U17: Console parity (editor lists vs the server) ---
 
 
 def _app_js_list(name: str) -> str:
-    """The source text of `const <name> = ...;` in app.js."""
-    source = (STUDIO_DIR / "static" / "app.js").read_text()
+    """The source text of `const <name> = ...;` in the editor."""
+    source = editor_source()
     match = re.search(rf"^const {name} = (.*?);$", source, re.S | re.M)
-    assert match is not None, f"const {name} not found in app.js"
+    assert match is not None, f"const {name} not found in the editor source"
     return match.group(1)
 
 
@@ -396,7 +396,7 @@ def test_console_widget_kinds_each_have_a_consumer_label():
     kinds = re.findall(r"'([a-z_]+)'", _app_js_list("WIDGET_KINDS"))
     labels = dict(re.findall(r"([a-z_]+): '([^']*)'", _app_js_list("WIDGET_LABELS")))
     assert set(kinds) == set(WIDGET_KINDS)
-    assert "const PALETTE_GROUPS" not in (STUDIO_DIR / "static" / "app.js").read_text()
+    assert "const PALETTE_GROUPS" not in editor_source()
     for kind in kinds:
         expected = CONSUMER_LABEL_OVERRIDES.get(kind, WIDGET_SPECS[kind].label)
         assert labels.get(kind) == expected, f"{kind} label"

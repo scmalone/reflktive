@@ -12,7 +12,7 @@ import pytest
 
 from studio.events import event_from_dict
 from studio.sources import SourceRegistry, run_sources
-from studio.sources.fixtures import DemoAiUsageSource, DemoWeatherSource, demo_sources
+from studio.sources.fixtures import demo_sources
 from studio.widget_specs import validate_setting
 
 

@@ -15,7 +15,7 @@ The driver adapts [TRCC Linux v9.9.10](https://github.com/Lexonight1/thermalrigh
 
 ## Sample photographs: CC0
 
-The nine built-in nature/pet photos are reduced copies from Wikimedia Commons, with their individual source links recorded in [sample-photo provenance](studio/sample-photos/LICENSES.md). Those file pages identify CC0 1.0; the [CC0 text](LICENSES/CC0-1.0.txt) is included. Keep the source record when processing image metadata. These are public sample assets, not maintainer photographs. The [README still](docs/images/open-canvas-preview.png) and [browser demo](docs/images/open-canvas-demo.gif) show the bundled mountain-lake sample covered by the same provenance record.
+The nine built-in nature/pet photos are reduced copies from Wikimedia Commons, with their individual source links recorded in [sample-photo provenance](studio/sample-photos/LICENSES.md). Those file pages identify CC0 1.0; the [CC0 text](LICENSES/CC0-1.0.txt) is included. Keep the source record when processing image metadata. These are public sample assets, not maintainer photographs. The [Open Canvas still](docs/images/open-canvas-preview.png) shows the bundled mountain-lake sample covered by the same provenance record.
 
 ## Reflktive identity
 
@@ -24,6 +24,8 @@ The [Twin Tiles icon](studio/static/reflktive-icon.png) is original geometric ar
 ## Weather artwork and icons
 
 The five generic backdrops and twelve Austin scenery images under studio/static/weather-templates were generated for this project with the built-in image-generation tool in October 2026. The recorded prompts used no source photographs for the Austin work; its weather variants used the project's earlier generated boards as references. These are concept images, not verified photographs of exact locations. Project-held rights are distributed under MIT to the extent applicable. The imagery is not claimed to be exclusive. Weather icons and procedural sky graphics are implemented in project source; no font files or external icon package is bundled. System fonts are requested by name.
+
+The two [Chicago skyline backdrops](studio/static/weather-templates/chicago/index.md) were generated for this project in December 2026. They use the project's existing concept for art direction and the generated day artwork for the night relight. Project-held rights are distributed under MIT to the extent applicable.
 
 ## Weather data
 

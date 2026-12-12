@@ -18,16 +18,19 @@ from studio.sources.context import RenderContext
 from studio.store import SceneStore
 from studio.server import (
     create_app,
-    broadcast_safe,
     _next_panel_retry_delay,
     PANEL_RETRY_MAX_SECONDS,
     PANEL_SEND_TIMEOUT_SECONDS,
+)
+from studio.thumbnails import (
     THUMBNAIL_REASON_RENDER_FAILED,
     THUMBNAIL_REASON_UNAVAILABLE,
     THUMBNAIL_REASON_WIDGET_FAILED,
 )
+from studio.web import broadcast_safe
 from studio import templates
 from studio.templates import compose_canvas_html
+from studio.tests.editor_source import editor_source
 
 RULES_FIXTURE = Path(__file__).parent / "fixtures" / "rules" / "rules.json"
 
@@ -362,7 +365,7 @@ def test_sample_photos_route_serves_file(tmp_path, monkeypatch):
     photos = tmp_path / "photos"
     photos.mkdir()
     (photos / "a.jpg").write_bytes(b"\xff\xd8\xff\xe0" + b"\x00" * 16 + b"\xff\xd9")
-    monkeypatch.setattr("studio.server.SAMPLE_PHOTOS_DIR", photos)
+    monkeypatch.setattr("studio.asset_routes.SAMPLE_PHOTOS_DIR", photos)
     client, _ = make_client(tmp_path)
     resp = client.get("/sample-photos/a.jpg")
     assert resp.status_code == 200
@@ -669,6 +672,48 @@ def test_get_rules_serves_parsed_rules_from_the_fixture(tmp_path):
     }
 
 
+def test_get_rules_serves_a_schedule_rule(tmp_path):
+    rules_path = tmp_path / "rules.json"
+    rules_path.write_text(
+        json.dumps(
+            {
+                "rules": [
+                    {
+                        "if": {
+                            "time": {
+                                "start": "09:00",
+                                "end": "17:00",
+                                "days": ["mon", "tue", "wed", "thu", "fri"],
+                            }
+                        },
+                        "show": 2,
+                    }
+                ]
+            }
+        )
+    )
+    client, _, _ = make_rules_app(tmp_path, rules_path=rules_path)
+
+    resp = client.get("/rules")
+
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "rules": [
+            {
+                "if": {
+                    "time": {
+                        "start": "09:00",
+                        "end": "17:00",
+                        "days": ["mon", "tue", "wed", "thu", "fri"],
+                    }
+                },
+                "show": 2,
+            }
+        ],
+        "warnings": [],
+    }
+
+
 def test_get_rules_lists_warnings_and_no_filesystem_paths(tmp_path):
     rules_path = tmp_path / "rules.json"
     rules_path.write_text(
@@ -926,7 +971,7 @@ def test_show_slot_during_video_defers_the_frame_but_updates_the_payload(tmp_pat
 
 
 def test_console_shows_the_override_strip_and_wired_show_controls():
-    app_js = (Path(__file__).resolve().parent.parent / "static" / "app.js").read_text()
+    app_js = editor_source()
     css = (Path(__file__).resolve().parent.parent / "static" / "console.css").read_text()
     # Per-slot Show buttons that send showSlot directly (never the dirty prompt).
     assert "scene-slot-show" in app_js
@@ -1462,7 +1507,7 @@ def test_why_recomputes_the_decision_fresh_and_renders_nothing(tmp_path):
 
 
 def test_console_shows_the_why_section_and_refresh_control():
-    app_js = (Path(__file__).resolve().parent.parent / "static" / "app.js").read_text()
+    app_js = editor_source()
     css = (Path(__file__).resolve().parent.parent / "static" / "console.css").read_text()
     # The section: state vars + HTML function + fetch, U8 rules-section style,
     # fetched from /why.
@@ -1978,12 +2023,20 @@ def editor_client(tmp_path, registry=None, *, hook=None, render_hook=None, **kwa
 
 
 def acknowledged_sends(env):
-    """An initial websocket payload can precede its asynchronous sender ACK."""
+    """An initial websocket payload can precede its asynchronous sender ACK.
+    Each socket's connect sends its own initial frame, so with two sockets a
+    second ACK can land after the first: wait until the count holds still."""
     deadline = time.monotonic() + 2
     while not env.sent and time.monotonic() < deadline:
         time.sleep(0.001)
     assert env.sent, "initial frame was never acknowledged"
-    return len(env.sent)
+    count, quiet_since = len(env.sent), time.monotonic()
+    deadline = quiet_since + 2
+    while time.monotonic() - quiet_since < 0.1 and time.monotonic() < deadline:
+        time.sleep(0.005)
+        if len(env.sent) != count:
+            count, quiet_since = len(env.sent), time.monotonic()
+    return count
 
 
 def receive_until(ws, predicate, *, seconds=10.0):
@@ -2237,30 +2290,30 @@ def test_editor_render_waits_while_the_live_render_holds_the_lock(tmp_path):
 
 def test_two_clients_mirror_the_draft_and_the_editor_preview(tmp_path):
     env = editor_client(tmp_path)
-    with env.client, env.client.websocket_connect("ws://127.0.0.1/ws") as console, env.client.websocket_connect("ws://127.0.0.1/ws") as workbench:
-        console.receive_json()
-        first = workbench.receive_json()
+    with env.client, env.client.websocket_connect("ws://127.0.0.1/ws") as tab_a, env.client.websocket_connect("ws://127.0.0.1/ws") as tab_b:
+        tab_a.receive_json()
+        first = tab_b.receive_json()
         assert "device" in first and editor_label(first) == "Slot One"
         sends = acknowledged_sends(env)
 
-        set_label(console, "From Console")
-        for ws in (console, workbench):
-            before, editor = await_editor(ws, "From Console")
-            assert before[0]["scene"]["regions"][0]["settings"]["label"] == "From Console"
+        set_label(tab_a, "From tab A")
+        for ws in (tab_a, tab_b):
+            before, editor = await_editor(ws, "From tab A")
+            assert before[0]["scene"]["regions"][0]["settings"]["label"] == "From tab A"
             assert before[0]["dirty"] is True
 
-        set_label(workbench, "From Workbench")  # Workbench edits mirror back
-        for ws in (console, workbench):
-            before, _ = await_editor(ws, "From Workbench")
-            assert before[0]["scene"]["regions"][0]["settings"]["label"] == "From Workbench"
+        set_label(tab_b, "From tab B")  # either tab's edits mirror back
+        for ws in (tab_a, tab_b):
+            before, _ = await_editor(ws, "From tab B")
+            assert before[0]["scene"]["regions"][0]["settings"]["label"] == "From tab B"
 
-        console.send_json({"type": "saveScene"})
-        for ws in (console, workbench):
-            before, _ = await_editor(ws, "From Workbench")
+        tab_a.send_json({"type": "saveScene"})
+        for ws in (tab_a, tab_b):
+            before, _ = await_editor(ws, "From tab B")
             assert before[0]["dirty"] is False
 
-        console.send_json({"type": "selectSceneSlot", "slot": 3})  # a Console-only selection
-        for ws in (console, workbench):
+        tab_a.send_json({"type": "selectSceneSlot", "slot": 3})  # a selection in one tab
+        for ws in (tab_a, tab_b):
             before, _ = await_editor(ws, "Slot Three")
             assert before[0]["sceneSlots"]["selected"] == 3
             assert before[0]["sceneSlots"]["active"] == 1  # the fallback is untouched
@@ -2292,9 +2345,9 @@ def test_without_an_editor_hook_an_edit_sends_state_only(tmp_path):
 
 
 def test_a_hung_editor_hook_does_not_hold_up_the_initial_payload(tmp_path, monkeypatch):
-    from studio import server
+    from studio import editor_preview
 
-    monkeypatch.setattr(server, "EDITOR_CONNECT_WAIT_SECONDS", 0.2)
+    monkeypatch.setattr(editor_preview, "EDITOR_CONNECT_WAIT_SECONDS", 0.2)
     hook = EditorHook()
     hook.gate = threading.Event()  # the editor renderer hangs until released
     env = editor_client(tmp_path, hook=hook)
@@ -2318,9 +2371,9 @@ def test_a_hung_editor_hook_does_not_hold_up_the_initial_payload(tmp_path, monke
 
 
 def test_a_recent_editor_failure_is_not_redrawn_on_every_connect(tmp_path, monkeypatch):
-    from studio import server
+    from studio import editor_preview
 
-    monkeypatch.setattr(server, "EDITOR_FAILURE_RETRY_SECONDS", 0.3)
+    monkeypatch.setattr(editor_preview, "EDITOR_FAILURE_RETRY_SECONDS", 0.3)
     env = editor_client(tmp_path)
     env.hook.fail = RuntimeError("editor boom")
     with env.client:
@@ -2367,11 +2420,11 @@ def test_a_failure_before_the_initial_payload_leaks_no_client(tmp_path, monkeypa
 
 
 def test_an_editor_worker_that_dies_marks_the_editor_preview_failed(tmp_path, monkeypatch):
-    from studio import server
+    from studio import web
 
     env = editor_client(tmp_path)
     armed = []
-    real = server.broadcast_safe
+    real = web.broadcast_safe
 
     async def dying_broadcast(payload, *args, **kwargs):
         # The worker's own publish of a good preview fails once, outside
@@ -2381,7 +2434,7 @@ def test_an_editor_worker_that_dies_marks_the_editor_preview_failed(tmp_path, mo
             raise RuntimeError("worker boom")
         return await real(payload, *args, **kwargs)
 
-    monkeypatch.setattr(server, "broadcast_safe", dying_broadcast)
+    monkeypatch.setattr(web, "broadcast_safe", dying_broadcast)
     with env.client.websocket_connect("ws://127.0.0.1/ws") as ws:
         ws.receive_json()
         armed.append(True)
@@ -2819,7 +2872,7 @@ def test_console_shows_the_s05a_scene_rail_edit_live_and_truth_bar():
     reports what the runtime says about delivery.
     """
     static = Path(__file__).resolve().parent.parent / "static"
-    app_js = (static / "app.js").read_text()
+    app_js = editor_source()
     css = (static / "console.css").read_text()
 
     # The rail follows `sceneSlots.selected` and selects editor-only.

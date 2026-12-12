@@ -21,7 +21,7 @@ def make_client(tmp_path):
 # --- cache header ---
 
 
-@pytest.mark.parametrize("path", ["/static/app.js", "/static/widgets.css"])
+@pytest.mark.parametrize("path", ["/static/editor/shared.js", "/static/widgets.css"])
 def test_static_files_revalidate_and_keep_etag(tmp_path, path):
     client = make_client(tmp_path)
     first = client.get(path)
@@ -41,7 +41,7 @@ def test_static_directory_and_missing_file_are_404(tmp_path):
 
 def test_static_star_if_none_match_is_a_304(tmp_path):
     client = make_client(tmp_path)
-    resp = client.get("/static/app.js", headers={"If-None-Match": "*"})
+    resp = client.get("/static/editor/shared.js", headers={"If-None-Match": "*"})
     assert resp.status_code == 304
     assert resp.headers["cache-control"] == "no-cache"
 
@@ -50,7 +50,7 @@ def test_other_routes_do_not_gain_the_header(tmp_path, monkeypatch):
     photos = tmp_path / "photos"
     photos.mkdir()
     (photos / "a.jpeg").write_bytes(b"\xff\xd8\xff\xe0" + b"\x00" * 16 + b"\xff\xd9")
-    monkeypatch.setattr("studio.server.SAMPLE_PHOTOS_DIR", photos)
+    monkeypatch.setattr("studio.asset_routes.SAMPLE_PHOTOS_DIR", photos)
     client = make_client(tmp_path)
     assert "cache-control" not in client.get("/sample-photos/a.jpeg").headers
     assert "cache-control" not in client.get("/").headers

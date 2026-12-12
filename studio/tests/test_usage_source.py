@@ -11,7 +11,6 @@ import os
 import subprocess
 from unittest.mock import patch
 
-import pytest
 
 from studio.events import event_from_dict
 from studio.sources import usage

@@ -141,11 +141,14 @@ async def _run_one(registry, source, sleep, wake_event=None) -> None:
             deadline = registry.clock() + delay
             while delay > 0:
                 wait_for = min(delay, wake_check)
+                before_wait = registry.clock()
                 if wake_event is None:
                     await sleep(wait_for)
                 else:
                     if await _sleep_or_wake(sleep, wake_event, wait_for):
                         break
+                if getattr(source, "resample_on_wake", False) and registry.clock() - before_wait > wait_for + 10:
+                    break
                 delay = max(0.0, deadline - registry.clock())
         else:
             if wake_event is None:

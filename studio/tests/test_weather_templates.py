@@ -1,5 +1,6 @@
 """Selectable Weather designs use live source data, never reference values."""
 from datetime import datetime, timezone
+from pathlib import Path
 import pytest
 from studio.scene import Region
 from studio.sources.context import RenderContext
@@ -12,11 +13,11 @@ DATA = dict(temperature=41.2, condition='snow', is_day=False, place='<Test Harbo
             timezone='Pacific/Honolulu', feels_like=38, humidity_pct=82, uv_index=0, wind_mph=11,
             forecast=[dict(date=f'2026-10-{day}', condition='rain', high=50+day, low=30+day) for day in range(21,26)])
 
-def render(template='Default', data=None, state='active', expired=False, **settings):
+def render(template='Default', data=None, state='active', expired=False, width=100, **settings):
     return render_weather(Region(widget='weather', settings={'template':template, **settings}),
         RenderContext(now=datetime(2026,10,22,2,tzinfo=timezone.utc).timestamp(),
             sources={'weather':SourceSnapshot('weather',state, DATA if data is None else data,
-                                              updated_at=1792600000, expired=expired)}))
+                                              updated_at=1792600000, expired=expired)}), width)
 
 @pytest.mark.parametrize('template',TEMPLATES)
 def test_templates_render_supplied_readings_and_five_local_dates(template):
@@ -56,6 +57,16 @@ def test_selection_validation_migration_and_pause():
     with pytest.raises(ValueError): validate_setting('weather','template','../../secret')
     assert 'data-motion="Paused"' in render(animation='Paused')
     assert 'wind ' not in render(showWind=False).lower()
+
+
+def test_today_icon_motion_is_opt_in_and_forecast_icons_stay_static():
+    assert 'weather-icon-animated' not in render()
+    enabled = render(animateCurrentIcon=True, animation='Paused')
+    current, forecast = enabled.split('<div class="forecast">', 1)
+    assert 'weather-icon-animated' in current
+    assert 'weather-glyph-precipitation' in current
+    assert 'weather-icon-animated' not in forecast
+    assert 'weather-icon-animated' not in render(animateCurrentIcon=False)
 
 
 def test_pause_records_a_private_phase_anchor_that_survives_edits_and_reload():
@@ -116,3 +127,55 @@ def test_open_meteo_data_carries_provider_and_license_links_next_to_readings(tem
     assert 'href="https://open-meteo.com/"' in result
     assert 'href="https://creativecommons.org/licenses/by/4.0/"' in result
     assert 'Open-Meteo' not in render(template, DATA)
+
+
+@pytest.mark.parametrize('place,matched', [
+    ('Chicago', True),
+    ('  cHiCaGo, IL  ', True),
+    ('Chicago, Illinois, United States', True),
+    ('Chicago, IL, USA', True),
+    ('Chicago, Wisconsin, United States', False),
+    ('Chicago, Illinois, Canada', False),
+    ('West Chicago, Illinois, United States', False),
+    ('Chicago Heights, Illinois, United States', False),
+    ('Austin, Texas, United States', False),
+    (None, False),
+])
+def test_default_weather_uses_chicago_backdrop_only_for_explicit_city(place, matched):
+    result = render(data=DATA | {'place': place})
+    assert ('/weather-templates/chicago/' in result) is matched
+    assert 'class="weather-scene"' in result
+
+
+@pytest.mark.parametrize('width,layout', [(100, 'full'), (50, 'half')])
+@pytest.mark.parametrize('phase', ['day', 'night'])
+def test_chicago_solar_schedule_selects_backdrop_and_preserves_readings(width, layout, phase):
+    now = datetime(2026, 10, 22, 2, tzinfo=timezone.utc).timestamp()
+    data = DATA | {
+        'place': 'Chicago, Illinois, United States',
+        'is_day': phase == 'night',  # The cached flag disagrees with the schedule.
+        'timezone': 'America/Chicago',
+        'sun_times': [{'date': '2026-10-21', 'sunrise': now - 3600,
+                       'sunset': now + (60 if phase == 'day' else -60)}],
+        'provider': 'open-meteo',
+    }
+    result = render(data=data, width=width, animation='Paused')
+    asset = f'weather-templates/chicago/skyline-{phase}.jpg'
+    assert f'src="/static/{asset}"' in result
+    assert (Path(__file__).parents[1] / 'static' / asset).is_file()
+    assert f'data-layout="{layout}"' in result
+    assert f'data-night="{str(phase == "night").lower()}"' in result
+    assert 'data-motion="Paused"' in result and 'weather-snow' in result
+    assert '41.2' in result and 'Wind 11 mph' in result and 'Open-Meteo' in result
+    assert result.count('class="cell"') == 5
+
+
+@pytest.mark.parametrize('template,asset', [
+    ('Austin skyline', 'austin/skyline-cloudy.png'),
+    ('Austin Capitol', 'austin/capitol-cloudy.png'),
+    ('Alpine light', 'a-background.png'),
+])
+def test_chicago_location_respects_selected_weather_style(template, asset):
+    result = render(template, DATA | {'place': 'Chicago'})
+    assert f'src="/static/weather-templates/{asset}"' in result
+    assert '/weather-templates/chicago/' not in result

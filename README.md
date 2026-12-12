@@ -4,13 +4,13 @@
 
 Arrange clocks, photos, and live widgets in your browser, then show the scene on a supported USB desk LCD from your Mac.
 
-**v0.1.1 prototype · macOS · Thermalright Trofeo Vision 6.86-inch LCD (HID Type 2)**
+**v0.2.0 prototype · macOS · Thermalright Trofeo Vision 6.86-inch LCD (HID Type 2)**
 
 [Try without a panel](#try-without-a-panel) · [Connect the tested LCD](#connect-the-tested-lcd)
 
-![Reflktive’s browser editor showing a live clock beside a landscape photo in a split scene](docs/images/open-canvas-preview.png)
+![Reflktive’s browser editor showing Chicago weather beside a clock, then adding System Health and resizing the clock](docs/images/open-canvas-demo.gif)
 
-*Browser preview with no LCD attached. The landscape is a bundled sample. [Watch the widget placement demo](docs/images/open-canvas-demo.gif).*
+*Browser preview with demo data and no LCD attached.*
 
 ## Try without a panel
 
@@ -23,7 +23,7 @@ python3.12 -m venv .venv/studio
 .venv/studio/bin/python -m studio.main --no-panel --no-record-events --port 8911
 ```
 
-Open [the local editor](http://127.0.0.1:8911/), select **Add widget → Time → Full display**, and watch the clock update in the preview. For a split scene, drag a widget from the shelf into either region or use **Add widget** to pick its placement. Press **Ctrl-C** in Terminal to stop Reflktive. The preview needs no panel, account, or API key.
+Open [the local editor](http://127.0.0.1:8911/), select **Add widget → Clock → Full display**, and watch the clock update in the preview. For a split scene, drag a widget from the shelf into either region or use **Add widget** to pick its placement. Press **Ctrl-C** in Terminal to stop Reflktive. The preview needs no panel, account, or API key.
 
 This is a source-only prototype. The Python environment and Chromium are installed locally and Reflktive opens in your browser. The distribution consists of source code with no signed app bundle or notarized installer.
 
@@ -45,6 +45,10 @@ Run `zsh scripts/studioctl stop` when finished. Use one panel runtime at a time.
 ## Widgets and optional sources
 
 Build full-screen or split scenes with Clock, Photos, System Health, Timer, Big Number, News, and Weather. Edits save automatically, and **Undo** reverses a committed edit. Use **Sources** to configure Weather, Sports scores, and optional AI Usage. AI Usage needs a separately installed and configured `quota-axi`. A [settings example](source-settings.example.json) is available for manual configuration. See [configuration](docs/configuration.md) for source opt-in, local data paths, and which requests leave your Mac.
+
+Use **Sources → Providers** to connect public HTTPS JSON without an API key. Configure a time-of-day rule to show a saved scene on a schedule. See [configuration](docs/configuration.md) for both workflows.
+
+Any program on your Mac can show its own data in a Push data or Big Number widget by posting to `/events`. See [push data](docs/push-data.md).
 
 For local video preview, install FFmpeg on PATH or set `STUDIO_FFMPEG`. Use **Stop** to clear the staged clip and restore the scene. Video playback is optional and panel throughput varies by clip and hardware.
 

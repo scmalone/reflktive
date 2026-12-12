@@ -3,7 +3,6 @@
 Reads sysctl KERN.PROCARGS2, through the system call. Usage: procargs.py PID
 """
 import ctypes
-import os
 import struct
 import sys
 

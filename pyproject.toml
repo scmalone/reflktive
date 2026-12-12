@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reflktive"
-version = "0.1.1"
+version = "0.2.0"
 description = "A browser-based editor for a supported USB desk LCD on macOS"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -22,4 +22,19 @@ exclude = ["studio.tests", "studio.tests.*"]
 namespaces = false
 
 [tool.setuptools.package-data]
-studio = ["index.html", "static/**/*", "widget_templates/**/*", "sample-photos/*"]
+studio = ["index.html", "static/**/*", "widget_templates/**/*", "providers/builtin/**/*", "sample-photos/*", "sources/device_location.swift"]
+
+[tool.ruff]
+target-version = "py312"
+extend-exclude = ["archive", "build", "prototypes", "research"]
+
+[tool.ruff.lint]
+# Pyflakes only: unused imports and variables, shadowed tests, undefined names.
+select = ["F"]
+
+[tool.ruff.lint.per-file-ignores]
+# A pytest fixture imported from another module is "redefined" as an argument.
+"tests_release/*" = ["F811"]
+# The panel transport is frozen (owner-accepted on glass, hardware review
+# required); its tests read `native_panel_sender.panel_driver`.
+"studio/native_panel_sender.py" = ["F401"]

@@ -170,7 +170,7 @@ CYCLE = {"cycle": True, "minutes": 25, "breakMinutes": 5, "rounds": 4}
 def test_cycle_idle_kicker_and_next_break():
     html = render(CYCLE)
 
-    assert text_of(html, "timer-kicker") == "Focus · round 1 of 4"
+    assert text_of(html, "obs-meta") == "Focus · round 1 of 4"
     assert text_of(html, "timer-next") == "Next: 5 min break"
 
 
@@ -179,7 +179,7 @@ def test_cycle_break_kicker_and_next_focus():
 
     html = render(CYCLE, view=view)
 
-    assert text_of(html, "timer-kicker") == "Break · round 1 of 4"
+    assert text_of(html, "obs-meta") == "Break · round 1 of 4"
     assert text_of(html, "timer-next") == "Next: focus, round 2 of 4"
     assert text_of(html, "timer-total") == "of 5:00"
 
@@ -189,7 +189,7 @@ def test_cycle_last_focus_says_next_done():
 
     html = render(settings)
 
-    assert text_of(html, "timer-kicker") == "Focus · round 1 of 1"
+    assert text_of(html, "obs-meta") == "Focus · round 1 of 1"
     assert text_of(html, "timer-next") == "Next: done"
 
 

@@ -1,8 +1,8 @@
 """Push data widget (U17): titled key/value rows from one pushed dataset.
 
 Any local program POSTs `{"source_id": "push:<name>", "kind": "update",
-"payload": {"fields": {...}, "title": "..."}}` to loopback /events (the
-"Push data" section of HANDOFF.md). A region binds one dataset through its
+"payload": {"fields": {...}, "title": "..."}}` to loopback /events (see
+docs/push-data.md). A region binds one dataset through its
 `dataset` setting: `bound_source_id("push_data", region.settings)` names
 `push:<dataset>`, and the rows come from that snapshot's `data["fields"]`.
 Like sessions, snapshot data does not flow through the settings merge, so
@@ -28,10 +28,55 @@ from studio.sources.model import SourceSnapshot
 from studio.widget_specs import bound_source_id, default_settings
 
 EMPTY_VALUE = "\u2014"  # em dash: a listed key that is absent, or a null value
-# U29: a payload sanity ceiling only; CSS wrap-then-shrink fits the box.
+# U29: a payload sanity ceiling only; the browser fits the wrapped rows.
 MAX_LABEL = 500
 MAX_VALUE = 500
 MAX_ERROR = 80
+
+
+# Fit after the full card (including any error line) is laid out.
+_FIT_ROWS = """<script>
+(() => {
+    const widget = document.currentScript.parentElement;
+    document.addEventListener("DOMContentLoaded", fitPushRows, {once: true});
+    function fitPushRows() {
+        const rows = [...widget.querySelectorAll(".push-row")];
+        const fits = () => widget.scrollHeight <= widget.clientHeight &&
+            rows.every(row => row.hidden || row.firstElementChild.scrollWidth <= row.firstElementChild.clientWidth);
+        const setSize = size => widget.style.setProperty("--push-size", size + "px");
+
+        if (fits()) return;
+        setSize(16);
+        if (fits()) {
+            let low = 16;
+            let high = 48;
+            while (low + 1 < high) {
+                const size = Math.floor((low + high) / 2);
+                setSize(size);
+                if (fits()) low = size;
+                else high = size;
+            }
+            setSize(low);
+            return;
+        }
+
+        let more = widget.querySelector(".push-more");
+        if (!more) {
+            more = document.createElement("div");
+            more.className = "push-more";
+            widget.querySelector(".push-rows").after(more);
+        }
+        let omitted = parseInt(more.textContent.slice(1), 10) || 0;
+        // Keep the leading rows in their configured order. An unbreakable key
+        // that exceeds its column even at the floor also ends the visible list.
+        for (const row of rows.reverse()) {
+            row.hidden = true;
+            more.textContent = "+" + (++omitted) + " more";
+            if (fits()) break;
+        }
+    }
+})();
+</script>"""
 
 
 def render_push_data(region: Region, context: RenderContext | None = None) -> str:
@@ -44,7 +89,7 @@ def render_push_data(region: Region, context: RenderContext | None = None) -> st
     if snapshot is None:
         body = (
             _empty_line(f"No data pushed to push:{dataset}")
-            + _empty_line("POST /events (see HANDOFF.md)")
+            + _empty_line("POST /events (see the README)")
         )
     else:
         body = _body(data.get("fields"), settings, dataset) + _error_line(snapshot)
@@ -86,7 +131,7 @@ def _body(fields: object, settings: dict, dataset: str) -> str:
     rows = "".join(_row_html(key, fields) for key in keys[:limit])
     more = len(keys) - limit
     more_html = f'<div class="push-more">+{more} more</div>' if more > 0 else ""
-    return f'<div class="push-rows">{rows}</div>{more_html}'
+    return f'<div class="push-rows">{rows}</div>{more_html}{_FIT_ROWS}'
 
 
 def _listed_keys(settings: dict) -> list[str]:

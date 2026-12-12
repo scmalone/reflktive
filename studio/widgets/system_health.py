@@ -28,6 +28,7 @@ import math
 from studio.scene import Region
 from studio.sources.context import RenderContext
 from studio.widget_specs import default_settings
+from studio.widgets.frame import age_text, frame
 
 METRIC_NAMES = ("cpu", "memory", "battery", "disk", "network")
 LABELS = {
@@ -36,6 +37,14 @@ LABELS = {
     "battery": "BATTERY",
     "disk": "DISK",
     "network": "NETWORK",
+}
+# Sentence-case names for the frame's one-line health summary.
+DISPLAY_NAMES = {
+    "cpu": "CPU",
+    "memory": "Memory",
+    "battery": "Battery",
+    "disk": "Disk",
+    "network": "Network",
 }
 EM = "\u2014"  # an absent context number
 _RATE_UNITS = ((1e9, "GB/s"), (1e6, "MB/s"), (1e3, "KB/s"))
@@ -47,15 +56,24 @@ def render_system_health(
     settings = default_settings("system_health") | region.settings
     snapshot = context.sources.get("system") if context is not None else None
     data = snapshot.data if snapshot is not None and isinstance(snapshot.data, dict) else {}
+    meta = (
+        age_text(context.now, snapshot.updated_at)
+        if context is not None and snapshot is not None
+        else "Waiting for stats"
+    )
     payload = data.get("metrics")
     if not isinstance(payload, dict):
-        return _empty_line("Waiting for system stats", region)
+        return _empty_line("Waiting for system stats", region, meta, "No readings yet")
 
     names = _metric_names(settings["metrics"], payload)
     if not names:
-        return _empty_line("No metrics to show", region)
+        return _empty_line("No metrics to show", region, meta, "No metrics selected")
 
-    tiles = [_tile(name, payload[name], settings) for name in names]
+    history = data.get("history")
+    history = history if isinstance(history, dict) else {}
+    tiles = [
+        _tile(name, payload[name], settings, history.get(name)) for name in names
+    ]
     per_page = _per_page(settings["perPage"], width_percent)
     pages = max(1, math.ceil(len(tiles) / per_page))
     if settings["pageSeconds"] == 0 or pages == 1:
@@ -66,19 +84,29 @@ def render_system_health(
 
     columns = len(shown) if width_percent >= 100 else (1 if len(shown) == 1 else 2)
     page_html = f'<div class="sys-page">{page + 1}/{pages}</div>' if pages > 1 else ""
-    return (
+    body = (
         f'<div class="w-inner mode-{region.sizeMode} sys-fill">'
         f'<div class="sys-grid" data-cols="{columns}"'
         f' style="grid-template-columns:repeat({columns},1fr)">{"".join(shown)}</div>'
         f"{page_html}</div>"
     )
+    summary, tone = _summary(payload, names, settings)
+    return frame(
+        body,
+        title="System health",
+        meta=meta,
+        foot_left=summary,
+        foot_right=_network_foot(payload, names),
+        tone=tone,
+    )
 
 
-def _empty_line(text: str, region: Region) -> str:
-    return (
+def _empty_line(text: str, region: Region, meta: str, foot_left: str) -> str:
+    body = (
         f'<div class="w-inner mode-{region.sizeMode} sys-fill">'
         f'<div class="sys-empty">{html.escape(text)}</div></div>'
     )
+    return frame(body, title="System health", meta=meta, foot_left=foot_left)
 
 
 def _per_page(per_page: object, width_percent: int) -> int:
@@ -98,7 +126,7 @@ def _metric_names(raw: object, payload: dict) -> list[str]:
     return names
 
 
-def _tile(name: str, metrics: dict, settings: dict) -> str:
+def _tile(name: str, metrics: dict, settings: dict, series: object = None) -> str:
     level, reason = _level(name, metrics, settings)
     context_text = reason if reason is not None else _context(name, metrics)
     bar = ""
@@ -107,9 +135,63 @@ def _tile(name: str, metrics: dict, settings: dict) -> str:
     return (
         f'<div class="sys-tile" data-metric="{name}" data-level="{level}">'
         f'<div class="sys-label">{LABELS[name]}</div>'
-        f'<div class="sys-value">{_value(name, metrics)}</div>{bar}'
+        f'<div class="sys-value">{_value(name, metrics)}</div>{bar}{_spark(series)}'
         f'<div class="sys-context">{html.escape(context_text)}</div></div>'
     )
+
+
+def _spark(series: object) -> str:
+    """A trend line from the source's short history, or nothing.
+
+    The source keeps the last 32 samples per metric in `data["history"]`
+    (DECISIONS.md 2026-12-07). Fewer than two usable numbers draws nothing:
+    a one-point line would be a claim the data cannot support.
+    """
+    if not isinstance(series, list):
+        return ""
+    values = [value for value in (_number(item) for item in series) if value is not None]
+    if len(values) < 2:
+        return ""
+    low, high = min(values), max(values)
+    span = high - low
+    points = []
+    for index, value in enumerate(values):
+        x = index * 100 / (len(values) - 1)
+        y = 15.0 if span == 0 else 2.0 + (1 - (value - low) / span) * 26.0
+        points.append(f"{x:.1f},{y:.1f}")
+    return (
+        '<svg class="sys-spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">'
+        f'<polyline points="{" ".join(points)}"/></svg>'
+    )
+
+
+def _summary(payload: dict, names: list[str], settings: dict) -> tuple[str, str]:
+    """The footer's one-line health claim and its dot tone.
+
+    The worst level wins, crit before warn, in the configured metric order.
+    """
+    for wanted in ("crit", "warn"):
+        for name in names:
+            level, reason = _level(name, payload[name], settings)
+            if level == wanted and reason is not None:
+                return f"{DISPLAY_NAMES[name]} {reason}", wanted
+    return "Everything looks healthy", "ok"
+
+
+def _network_foot(payload: dict, names: list[str]) -> str:
+    # The footer follows the same metric selection as the tiles: hiding
+    # network hides its rates too.
+    network = payload.get("network") if "network" in names else None
+    if not isinstance(network, dict):
+        return ""
+    parts = []
+    down = _number(network.get("down_bps"))
+    up = _number(network.get("up_bps"))
+    if down is not None:
+        parts.append(f"\u2193 {_rate(down)}")
+    if up is not None:
+        parts.append(f"\u2191 {_rate(up)}")
+    return " ".join(parts)
 
 
 def _level(name: str, metrics: dict, settings: dict) -> tuple[str, str | None]:

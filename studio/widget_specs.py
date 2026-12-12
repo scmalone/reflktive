@@ -31,7 +31,7 @@ class SettingField:
 @dataclass(frozen=True)
 class WidgetSpec:
     kind: str
-    label: str  # palette label, kept in step with studio/static/app.js
+    label: str  # palette label, kept in step with studio/static/editor/shared.js
     settings: tuple[SettingField, ...] = ()
     source_id: str | None = None  # data source this kind reads; None = unbound
     # When set, `source_id` is only a prefix: each region completes it with
@@ -43,7 +43,7 @@ class WidgetSpec:
 WIDGET_SPECS: dict[str, WidgetSpec] = {
     "clock": WidgetSpec(
         kind="clock",
-        label="Time",
+        label="Clock",
         settings=(
             SettingField("format", "Format", "choice", "12h", choices=("12h", "24h")),
             SettingField("style", "Clock style", "choice", "Standard", choices=(
@@ -52,7 +52,7 @@ WIDGET_SPECS: dict[str, WidgetSpec] = {
             )),
             SettingField("showSeconds", "Show seconds", "boolean", True),
             SettingField("showDate", "Show date", "boolean", True),
-            SettingField("label", "Label", "text", ""),
+            SettingField("label", "Title", "text", ""),
             # Percent of the default size (U21); 100 renders as before.
             SettingField("size", "Size", "number", 100, minimum=40, maximum=200),
         ),
@@ -61,12 +61,12 @@ WIDGET_SPECS: dict[str, WidgetSpec] = {
         kind="weather",
         label="Weather",
         settings=(
-            SettingField("label", "Label", "text", ""),
+            SettingField("label", "Title", "text", ""),
             SettingField(
                 "template", "Template", "choice", "Default",
                 choices=("Default", "Alpine light", "Rainlight architecture",
                          "Contour atlas", "Nocturne coast", "Ink garden",
-                         "Austin skyline", "Austin Capitol"),
+                         "Austin skyline", "Austin Capitol", "Automatic"),
             ),
             SettingField(
                 "scenery", "Austin scenery", "choice", "Automatic",
@@ -77,6 +77,7 @@ WIDGET_SPECS: dict[str, WidgetSpec] = {
                 "animation", "Default motion", "choice", "Animated",
                 choices=("Animated", "Paused"),
             ),
+            SettingField("animateCurrentIcon", "Animate today’s icon", "boolean", False),
             SettingField("showWind", "Show wind", "boolean", True),
         ),
         source_id="weather",
@@ -147,12 +148,12 @@ WIDGET_SPECS: dict[str, WidgetSpec] = {
         label="Timer",
         settings=(
             SettingField("minutes", "Minutes", "number", 25, minimum=0.1, maximum=1440),
-            SettingField("label", "Label", "text", "", max_length=40),
+            SettingField("label", "Title", "text", "", max_length=40),
             SettingField("cycle", "Pomodoro cycle", "boolean", False),
             SettingField("breakMinutes", "Break minutes", "number", 5, minimum=0.1, maximum=120),
             SettingField("rounds", "Rounds", "number", 4, minimum=1, maximum=12),
-            SettingField("autoStart", "Auto-start next phase", "boolean", True),
-            SettingField("toast", "Toast when done", "boolean", True),
+            SettingField("autoStart", "Start next phase automatically", "boolean", True),
+            SettingField("toast", "Notify when done", "boolean", True),
             SettingField("doneMinutes", "Keep done card (min)", "number", 5, minimum=0, maximum=60),
         ),
     ),

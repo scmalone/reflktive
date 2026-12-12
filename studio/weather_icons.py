@@ -1,4 +1,4 @@
-"""The U36 solid-flat condition glyphs, on one 64-unit SVG grid.
+"""Instrument condition glyphs, on one 64-unit SVG grid.
 
 Only registry ids select artwork. No weather payload value is interpolated
 into an SVG, so this renderer has no dynamic string to escape.
@@ -10,13 +10,13 @@ import math
 from studio.weather_symbols import LABELS
 
 
-_CLOUD = "M18 46 Q8 46 8 37 Q8 29 17 28 Q19 18 30 18 Q40 18 43 27 Q56 27 56 37 Q56 46 46 46 Z"
+_CLOUD = "M15 44 A9 9 0 0 1 15 26 H18 A14 14 0 0 1 43 25 H47 A9.5 9.5 0 0 1 47 44 Z"
 _MOON = "M40 14 A18 18 0 1 0 50 44 A14 14 0 0 1 40 14 Z"
-_BOLT = "M35 30 L24 46 L32 46 L28 60 L42 40 L34 40 L38 30 Z"
+_BOLT = "M32 33 H44 L36 44 H44 L26 61 L30 49 H22 Z"
 _COLOR = {
-    "sun": "#FFC533", "moon": "#F1E7B5", "cloud": "#F2F6FB",
-    "back": "#B9C6D8", "dark": "#9AA9BF", "rain": "#5DA9FF",
-    "snow": "#FFFFFF", "bolt": "#FFD23F", "fog": "#C9D4E2",
+    "sun": "#FFAB38", "moon": "#FFF1D6", "cloud": "#FFF1D6",
+    "back": "#B9AE9D", "dark": "#E2D3B9", "rain": "#FFAB38",
+    "snow": "#FFFFFF", "bolt": "#FFAB38", "fog": "#C9D4E2",
     "haze": "#E6C99A", "hot": "#FF6B4A", "cold": "#9FD0FF",
     "off": "#6D7A8C",
 }
@@ -31,26 +31,28 @@ SUN_CONDITIONS = frozenset({
 
 def _line(x1: float, y1: float, x2: float, y2: float, color: str, width: float = 3.6) -> str:
     return (f'<line x1="{x1:g}" y1="{y1:g}" x2="{x2:g}" y2="{y2:g}" '
-            f'stroke="{color}" stroke-width="{width:g}" stroke-linecap="round"/>')
+            f'stroke="{color}" stroke-width="{width:g}" stroke-linecap="butt"/>')
 
 
 def _lum(x: float, y: float, scale: float, night: bool) -> str:
     if night:
-        return (f'<path d="{_MOON}" fill="{_COLOR["moon"]}" '
-                f'transform="translate({x:g} {y:g}) scale({scale * .9:g}) translate(-32 -32)"/>')
+        return ('<g class="weather-glyph-cloud">'
+                f'<path d="{_MOON}" fill="{_COLOR["moon"]}" '
+                f'transform="translate({x:g} {y:g}) scale({scale * .9:g}) translate(-32 -32)"/></g>')
     radius = 11 * scale
     rays = []
     for index in range(8):
         angle = index * math.pi / 4
         dx, dy = math.cos(angle), math.sin(angle)
         rays.append(
-            f'<line data-ray="{index}" x1="{x + dx * radius:.2f}" '
-            f'y1="{y + dy * radius:.2f}" x2="{x + dx * 21 * scale:.2f}" '
-            f'y2="{y + dy * 21 * scale:.2f}" stroke="{_COLOR["sun"]}" '
-            f'stroke-width="{3.6 * scale:g}" stroke-linecap="round"/>'
+            f'<line data-ray="{index}" x1="{x + dx * 15 * scale:.2f}" '
+            f'y1="{y + dy * 15 * scale:.2f}" x2="{x + dx * 24 * scale:.2f}" '
+            f'y2="{y + dy * 24 * scale:.2f}" stroke="{_COLOR["sun"]}" '
+            f'stroke-width="{5 * scale:g}" stroke-linecap="butt"/>'
         )
-    return (f'<circle cx="{x:g}" cy="{y:g}" r="{radius:g}" '
-            f'fill="{_COLOR["sun"]}"/>' + "".join(rays))
+    return ('<g class="weather-glyph-sun">'
+            f'<circle cx="{x:g}" cy="{y:g}" r="{radius:g}" '
+            f'fill="{_COLOR["sun"]}"/>' + "".join(rays) + "</g>")
 
 
 def _cloud(dx: float, dy: float, scale: float, tone: str = "cloud") -> str:
@@ -62,16 +64,20 @@ def _cloud(dx: float, dy: float, scale: float, tone: str = "cloud") -> str:
 def _drops(count: int, *, drizzle: bool = False) -> str:
     xs = {2: (26, 40), 3: (22, 32, 42), 5: (16, 24, 32, 40, 48)}[count]
     if drizzle:
-        return "".join(_line(x, 46 + i % 2 * 4, x - 2, 51 + i % 2 * 4, "#8CC2FF", 3)
+        return "".join(_line(x, 46 + i % 2 * 4, x - 2, 51 + i % 2 * 4, "#FFAB38", 3)
                        for i, x in enumerate(xs))
-    return "".join(_line(x, 44 + i % 2 * 3, x - 4, 54 + i % 2 * 3, _COLOR["rain"])
+    return "".join(_line(x, 44 + i % 2 * 3, x - 4, 54 + i % 2 * 3, _COLOR["rain"], 5)
                    for i, x in enumerate(xs))
 
 
-def _flakes(count: int, radius: float = 2.8) -> str:
+def _flakes(count: int, radius: float = 1.05) -> str:
     xs = {2: (26, 40), 3: (22, 32, 42), 5: (16, 24, 32, 40, 48)}[count]
-    return "".join(f'<circle cx="{x}" cy="{48 + i % 2 * 6}" r="{radius:g}" '
-                   f'fill="{_COLOR["snow"]}"/>' for i, x in enumerate(xs))
+    return "".join(
+        f'<path d="M0 -4 V4 M-3.5 -2 L3.5 2 M-3.5 2 L3.5 -2" '
+        f'transform="translate({x} {49 + i % 2 * 5}) scale({radius:g})" '
+        f'stroke="{_COLOR["snow"]}" stroke-width="1.6" fill="none"/>'
+        for i, x in enumerate(xs)
+    )
 
 
 def _part(spec: tuple, night: bool) -> str:
@@ -89,7 +95,7 @@ def _part(spec: tuple, night: bool) -> str:
     if kind == "mix":
         return _line(24, 44, 20, 54, _COLOR["rain"]) + _flakes(2) + _line(44, 44, 40, 54, _COLOR["rain"])
     if kind == "bolt":
-        return f'<path d="{_BOLT}" fill="{_COLOR["bolt"]}" stroke="#E2A800" stroke-width="1"/>'
+        return f'<path d="{_BOLT}" fill="{_COLOR["bolt"]}"/>'
     if kind == "hail":
         return (f'<path d="{_BOLT}" fill="{_COLOR["bolt"]}" '
                 'transform="translate(-6 -2) scale(.8)"/>'
@@ -103,14 +109,14 @@ def _part(spec: tuple, night: bool) -> str:
         return "".join(_line(14 + i * 4, y, 50 - i * 4, y, _COLOR["haze"])
                        for i, y in enumerate((48, 55)))
     if kind == "wind":
-        return ('<g fill="none" stroke="#F2F6FB" stroke-width="3.6" stroke-linecap="round">'
+        return ('<g fill="none" stroke="#FFF1D6" stroke-width="3.6" stroke-linecap="round">'
                 '<path d="M10 24 H38 a6 6 0 1 0 -6 -6"/>'
                 '<path d="M10 34 H46 a7 7 0 1 1 -7 7"/>'
                 '<path d="M10 44 H28 a5 5 0 1 1 -5 5"/></g>')
     if kind == "therm":
         color, top = args
-        return ('<rect x="27" y="8" width="10" height="34" rx="5" fill="#F2F6FB"/>'
-                '<circle cx="32" cy="46" r="9" fill="#F2F6FB"/>'
+        return ('<rect x="27" y="8" width="10" height="34" rx="5" fill="#FFF1D6"/>'
+                '<circle cx="32" cy="46" r="9" fill="#FFF1D6"/>'
                 f'<circle cx="32" cy="46" r="5.2" fill="{_COLOR[color]}"/>'
                 f'<rect x="30" y="{top:g}" width="4" height="{42 - top:g}" rx="2" '
                 f'fill="{_COLOR[color]}"/>')
@@ -146,9 +152,9 @@ _ICONS: dict[str, tuple[tuple, ...]] = {
     "showers": (("lum", 22, 20, .55), ("cloud", 4, -4, .94), ("drops", 2)),
     "heavy-rain": (("cloud", 0, -7, .94, "dark"), ("drops", 5)),
     "wintry-mix": (("cloud", 0, -7, .94), ("mix",)),
-    "flurries": (("cloud", 0, -7, .94), ("flakes", 2, 2.2)),
+    "flurries": (("cloud", 0, -7, .94), ("flakes", 2, .85)),
     "snow": (("cloud", 0, -7, .94), ("flakes", 3)),
-    "heavy-snow": (("cloud", 0, -7, .94, "dark"), ("flakes", 5, 2.8)),
+    "heavy-snow": (("cloud", 0, -7, .94, "dark"), ("flakes", 5, .85)),
     "thunderstorm": (("cloud", 0, -9, .94, "dark"), ("bolt",)),
     "thunderstorm-hail": (("cloud", 0, -9, .94, "dark"), ("hail",)),
     "hot": (("therm", "hot", 16), ("heat",)),
@@ -157,14 +163,28 @@ _ICONS: dict[str, tuple[tuple, ...]] = {
 }
 
 
-def icon_svg(condition: str, is_day: bool) -> str:
+_MOTION_GROUP = {
+    "cloud": "cloud", "drops": "precipitation", "drizzle": "precipitation",
+    "flakes": "precipitation", "mix": "precipitation", "wind": "cloud",
+    "fog": "cloud", "haze": "cloud", "heat": "cloud", "cold": "cloud",
+}
+
+
+def icon_svg(condition: str, is_day: bool, *, animated: bool = False) -> str:
     """Return an inline decorative glyph; unknown ids use unavailable."""
     condition_id = condition if condition in _ICONS else "unavailable"
-    parts = "".join(_part(part, not is_day) for part in _ICONS[condition_id])
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" class="weather-condition-icon" '
+    parts = []
+    for part in _ICONS[condition_id]:
+        artwork = _part(part, not is_day)
+        group = _MOTION_GROUP.get(part[0]) if animated else None
+        if group:
+            artwork = f'<g class="weather-glyph-{group}">{artwork}</g>'
+        parts.append(artwork)
+    motion_class = " weather-icon-animated" if animated else ""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" class="weather-condition-icon{motion_class}" '
             f'viewBox="0 0 64 64" data-condition="{condition_id}" '
             'aria-hidden="true">'
-            f'{parts}</svg>')
+            f'{"".join(parts)}</svg>')
 
 
 assert set(_ICONS) == set(LABELS)

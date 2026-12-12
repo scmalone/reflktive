@@ -31,6 +31,32 @@ _HEX = re.compile(r"\A[0-9a-fA-F]{6}\Z")
 _WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
+_FIT_NEXT = """<script>
+(() => {
+    const card = document.currentScript.parentElement;
+    const half = card.closest(".sports-fill").dataset.layout === "half";
+    const selector = half ? ".sports-meta" : ".sports-next .sports-line";
+    for (const line of card.querySelectorAll(selector)) {
+        if (line.scrollWidth <= line.clientWidth) continue;
+        let low = 16;
+        let high = parseFloat(getComputedStyle(line).fontSize);
+        line.style.fontSize = low + "px";
+        if (line.scrollWidth > line.clientWidth) {
+            line.setAttribute("data-wrap", "");
+            continue;
+        }
+        while (low + 1 < high) {
+            const size = Math.floor((low + high) / 2);
+            line.style.fontSize = size + "px";
+            if (line.scrollWidth <= line.clientWidth) low = size;
+            else high = size;
+        }
+        line.style.fontSize = low + "px";
+    }
+})();
+</script>"""
+
+
 def render_sports_scores(
     region: Region, context: RenderContext | None = None, width_percent: int = 100
 ) -> str:
@@ -289,7 +315,7 @@ def _card_full(teams: list[dict], chosen: dict) -> str:
             f'{_vs_at(other["home"], other["opponent"])}</div>'
         )
         break
-    return f'<div class="sports-off">{left}{right}{third}</div>'
+    return f'<div class="sports-off">{left}{right}{third}{_FIT_NEXT}</div>'
 
 
 def _next_meta_time(nxt: dict) -> str:
@@ -322,7 +348,7 @@ def _card_half(teams: list[dict]) -> str:
         )
     if not blocks:
         return _empty("No games scheduled")
-    return f'<div class="sports-off">{"".join(blocks)}</div>'
+    return f'<div class="sports-off">{"".join(blocks)}{_FIT_NEXT}</div>'
 
 
 def _local_time(epoch: float) -> str:

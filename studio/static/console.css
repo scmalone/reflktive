@@ -1,8 +1,7 @@
-/* U22 Console (variant A): the F Showcase 2 shell (docs/design/console-ui.md,
+/* U22 Console (the Advanced editor): the F Showcase 2 shell (docs/design/console-ui.md,
    owner-accepted 2026-09-23). Light theme, one blue accent, quiet chrome,
    dense by directive: one --gap token (14 px) between every top-level block,
-   the panel preview dominant, no zone without function. Workbench (variant
-   B) lives in workbench.css and is untouched by this pass. */
+   the panel preview dominant, no zone without function. */
 
 .A{
   --gap:14px; --page:#f5f5f7; --card:#ffffff; --accent:#0071e3; --accent-soft:#0071e314;
@@ -171,14 +170,6 @@
 .A .seg{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
 .A .seg button{all:unset;flex:1;text-align:center;padding:6px 0;font:600 10.5px -apple-system,sans-serif;cursor:pointer;color:var(--muted)}
 .A .seg button.active,.A .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
-.A .align-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:132px}
-.A .align-pad button{all:unset;aspect-ratio:1;border:1px solid var(--line);border-radius:7px;background:var(--card);cursor:pointer;position:relative;color:var(--fg)}
-.A .align-pad button::after{content:"";position:absolute;inset:34%;border-radius:50%;background:currentColor;opacity:.4}
-.A .align-pad button:hover{border-color:var(--accent)}
-.A .align-pad button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
-.A .align-pad button[aria-pressed="true"]::after{background:#fff;opacity:1}
-.A .align-pad button:disabled{cursor:default;opacity:.35}
-.A .align-note{color:var(--muted);font:400 11px/1.4 -apple-system,sans-serif;margin-top:6px}
 .A .settings-form .setting-field{margin:10px 0 0}
 .A .settings-form input[type=text],.A .settings-form input[type=number]{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:6px 8px;font:inherit}
 .A .settings-form input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;margin:2px 0}
@@ -223,10 +214,6 @@
 .A .pocket-head strong{font:700 15px -apple-system,sans-serif}
 .A #advancedClose{all:unset;box-sizing:border-box;border-radius:8px;padding:6px 11px;box-shadow:0 0 0 1px var(--line) inset;font:600 11px -apple-system,sans-serif;color:var(--fg);cursor:pointer}
 .A #advancedClose:hover{background:var(--page)}
-
-/* U22: the floating variant-switch bar is Workbench reference chrome; the
-   Console variant hides it (scoped to variant A via :has on the shell). */
-body:has(#app .A) #variant-switch{display:none}
 
 /* --- S05a: scene rail truth, Edit/Live modes, runtime truth bar ----------
    Only what the new truth needs: the saved-composition thumbnail and its

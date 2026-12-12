@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from studio.scene import Region
 from studio.sources.context import RenderContext
-from studio.widget_specs import WIDGET_SPECS, default_settings, validate_setting
+from studio.widget_specs import WIDGET_SPECS
 from studio.widgets.ai_usage import render_ai_usage
 from studio.widgets.clock import render_clock
 from studio.widgets.media import render_media
@@ -46,30 +46,6 @@ def has_animated_widget(scene) -> bool:
         and WIDGET_SPECS[scene.regions[index].widget].animated
         for index in slots
     )
-
-
-def _accepted_settings(region: Region, context: RenderContext | None) -> dict:
-    if context is None:
-        return {}
-    spec = WIDGET_SPECS.get(region.widget)
-    if spec is None or spec.source_id is None:
-        return {}
-    snapshot = context.sources.get(spec.source_id)
-    if snapshot is None:
-        return {}
-    accepted = {}
-    for key, value in snapshot.data.items():
-        try:
-            accepted[key] = validate_setting(region.widget, key, value)
-        except ValueError:
-            continue
-    return accepted
-
-
-def _merged_settings(region: Region, context: RenderContext | None) -> dict:
-    settings = default_settings(region.widget) | region.settings
-    settings.update(_accepted_settings(region, context))
-    return settings
 
 
 def widget_html(

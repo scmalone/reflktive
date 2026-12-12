@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "air-quality",
+  "title": "Air quality",
+  "request": {"url": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude={{setting:lat}}&longitude={{setting:lon}}&current=us_aqi,pm2_5"},
+  "settings": [
+    {"key": "lat", "label": "Latitude", "type": "number", "required": true, "minimum": -90, "maximum": 90},
+    {"key": "lon", "label": "Longitude", "type": "number", "required": true, "minimum": -180, "maximum": 180}
+  ],
+  "interval_seconds": 1800,
+  "stale_after": 5400,
+  "map": {"title": "Air quality", "fields": {"usAqi": "$.current.us_aqi", "pm25": "$.current.pm2_5"}}
+}

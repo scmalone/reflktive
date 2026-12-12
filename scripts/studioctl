@@ -9,6 +9,8 @@ panel_driver="${THERMALRIGHT_PANEL_DRIVER:-native}"
 no_panel="${THERMALRIGHT_STUDIO_NO_PANEL:-0}"
 url="http://127.0.0.1:${port}/"
 log_path="${THERMALRIGHT_STUDIO_LOG:-/private/tmp/thermalright-studio.log}"
+# Health checks 0.1 s apart before giving up on a start (200 = about 20 s).
+startup_checks="${THERMALRIGHT_STUDIO_STARTUP_CHECKS:-200}"
 preflight="$root/scripts/preflight-studio.sh"
 launch_label="${THERMALRIGHT_STUDIO_LAUNCH_LABEL:-com.scmalone.thermalright-display.studio}"
 
@@ -166,7 +168,7 @@ start_runtime() {
     print "Submitted canonical Studio job $launch_label (panel driver: $panel_driver); log: $log_path"
   fi
   # Allow the local service to start independently of panel connection.
-  for _ in {1..200}; do
+  for (( check = 0; check < startup_checks; check++ )); do
     if ! job_loaded; then
       failure "STARTUP_EXITED" "the Studio launchd job exited during startup" "open the local log at $log_path; use the bootstrap command if it reports a missing dependency"
     fi

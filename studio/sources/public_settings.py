@@ -26,12 +26,19 @@ def validate_public_section(section: str, value: dict) -> bool:
     if section not in {"weather", "sports", "usage"} or not isinstance(value, dict):
         return False
     allowed = {
-        "weather": {"location", "place"},
+        "weather": {"location", "place", "photo_city", "online_photo", "follow_device"},
         "sports": {"enabled", "teams"},
         "usage": {"enabled", "providers", "retain_executable"},
     }[section]
     if set(value) - allowed:
         return False
+    if section == "weather":
+        if any(key in value and type(value[key]) is not bool for key in ("online_photo", "follow_device")):
+            return False
+        if "photo_city" in value and _photo_city(value["photo_city"]) is None:
+            return False
+        if value.get("online_photo") and "photo_city" not in value and not value.get("follow_device"):
+            return False
     if section == "usage" and "retain_executable" in value and not isinstance(value["retain_executable"], bool):
         return False
     try:
@@ -39,7 +46,9 @@ def validate_public_section(section: str, value: dict) -> bool:
             path = Path(directory) / "source-settings.json"
             path.write_text(json.dumps({section: value}), encoding="utf-8")
             if section == "weather":
-                return weather_settings(path) is not None
+                return weather_settings(path) is not None or (
+                    value.get("location", "") == "" and value.get("place", "") == ""
+                )
             if section == "sports":
                 return value.get("enabled") is False or bool(sports_settings(path))
             return value.get("enabled") is False or usage_settings(path) is not None
@@ -101,10 +110,12 @@ def save_public_section(section: str, value: dict, path: Path | None = None) -> 
 def public_settings_summary(path: Path | None = None) -> dict:
     """Return source setup state without exposing local executable paths."""
     raw = load_public_settings(path)
-    weather = weather_settings(path)
+    weather_raw = raw.get("weather")
+    weather = _weather_location(weather_raw)
+    if not isinstance(weather_raw, dict):
+        weather_raw = {}
     sports = sports_settings(path)
     usage = usage_settings(path)
-    weather_raw = raw.get("weather")
     sports_raw = raw.get("sports")
     usage_raw = raw.get("usage")
     return {
@@ -112,6 +123,9 @@ def public_settings_summary(path: Path | None = None) -> dict:
             "configured": weather is not None,
             "place": weather[1] if weather else "",
             "location": weather[0] if weather else "",
+            "online_photo": weather_raw.get("online_photo") is True,
+            "follow_device": weather_raw.get("follow_device") is True,
+            "photo_city": _photo_city(weather_raw.get("photo_city")),
         },
         "sports": {
             "enabled": bool(sports),
@@ -129,7 +143,10 @@ def public_settings_summary(path: Path | None = None) -> dict:
 
 
 def weather_settings(path: Path | None = None) -> tuple[str, str] | None:
-    value = load_public_settings(path).get("weather")
+    return _weather_location(load_public_settings(path).get("weather"))
+
+
+def _weather_location(value: object) -> tuple[str, str] | None:
     if not isinstance(value, dict):
         return None
     location, place = value.get("location"), value.get("place")
@@ -141,6 +158,25 @@ def weather_settings(path: Path | None = None) -> tuple[str, str] | None:
     if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
         return None
     return location, place.strip()
+
+
+def _photo_city(value: object) -> tuple[str, int] | None:
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return None
+    title, geonames = value
+    if (not isinstance(title, str) or not 3 <= len(title) <= 100
+            or any(character in title for character in "|#:\r\n")
+            or type(geonames) is not int or not 0 < geonames < 1_000_000_000):
+        return None
+    return title, geonames
+
+
+def weather_setup(path: Path | None = None) -> tuple[tuple[str, str] | None, tuple[str, int] | None]:
+    """Read the weather location and photo consent from one saved revision."""
+    value = load_public_settings(path).get("weather")
+    location = _weather_location(value)
+    photo_city = _photo_city(value.get("photo_city")) if location and value.get("online_photo") is True else None
+    return location, photo_city
 
 
 def sports_settings(path: Path | None = None) -> tuple[dict, ...]:

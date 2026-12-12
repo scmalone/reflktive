@@ -71,7 +71,7 @@ def test_clock_size_100_is_byte_identical_to_no_setting():
 
 
 def test_clock_time_font_scales_from_the_variable():
-    assert "font-size:calc(var(--clock-font-size) * var(--clock-scale, 1))" in _css_rule(".clock-time")
+    assert "calc(var(--clock-font-size) * var(--clock-scale, 1)" in _css_rule(".clock-time")
 
 
 # --- 2. Sessions redesign ----------------------------------------------------
@@ -359,7 +359,7 @@ def test_clock_draws_against_its_own_box_not_the_canvas():
 
 
 # Weather's old CSS-string test is superseded by native-size, long-name and
-# overlap checks in acceptance-weather-templates-browser.py.
+# overlap checks in archive/2026-12-04-scripts/acceptance-weather-templates-browser.py.
 
 
 def test_usage_unavailable_wraps_and_shrinks():

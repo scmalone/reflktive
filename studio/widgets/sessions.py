@@ -20,6 +20,7 @@ import html
 from studio.scene import Region
 from studio.sources.context import RenderContext
 from studio.widget_specs import default_settings
+from studio.widgets.frame import count_text, frame
 
 EMPTY_FIELD = "&mdash;"
 SOURCE_ID = "sessions"
@@ -67,6 +68,8 @@ def render_sessions(
 ) -> str:
     settings = default_settings("sessions") | region.settings
     half = width_percent < 100
+    # No elapsed time anywhere in this widget (U12 contract): the meta line
+    # is a static descriptor, never an age.
     qualifying = priority_sorted(_context_rows(context))
     limit = _limit(settings)
     if half:
@@ -77,16 +80,37 @@ def render_sessions(
     if half and len(qualifying) > len(rows):
         body += f'<div class="session-more">+{len(qualifying) - len(rows)} more</div>'
     layout = "half" if half else "full"
-    return (
+    framed = (
         f'<div class="w-inner mode-{region.sizeMode} sessions-fill" data-layout="{layout}">'
         f'<div class="sessions-list">{body}</div></div>'
     )
+    waiting = sum(
+        1
+        for row in qualifying
+        if isinstance(row, dict) and row.get("status") == "waiting on input"
+    )
+    if not qualifying:
+        foot_left, tone = "No sessions yet", "muted"
+    elif waiting:
+        foot_left, tone = f"{waiting} waiting on input", "warn"
+    else:
+        foot_left, tone = "Nothing waiting", "ok"
+    return frame(
+        framed,
+        title="AI sessions",
+        meta="Recent activity",
+        foot_left=foot_left,
+        foot_right=count_text(len(qualifying), "session") if qualifying else "",
+        tone=tone,
+    )
+
+
+def _snapshot(context: RenderContext | None):
+    return context.sources.get(SOURCE_ID) if context is not None else None
 
 
 def _context_rows(context: RenderContext | None) -> list:
-    if context is None:
-        return []
-    snapshot = context.sources.get(SOURCE_ID)
+    snapshot = _snapshot(context)
     if snapshot is None:
         return []
     rows = snapshot.data.get("rows") if isinstance(snapshot.data, dict) else None
@@ -124,7 +148,7 @@ def _half_row_html(row: dict) -> str:
     status = row.get("status")
     if not isinstance(status, str) or not status:
         status = "working"
-    sub = html.escape(status)
+    sub = f'<span class="session-status">{html.escape(status)}</span>'
     harness = row.get("harness")
     if isinstance(harness, str) and harness:
         sub += _SUB_SEPARATOR + html.escape(short_harness(harness))

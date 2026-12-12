@@ -1,6 +1,5 @@
 import logging
 
-import pytest
 
 from studio.events import Event
 from studio.ops import apply_op
@@ -14,7 +13,7 @@ from studio.sources import (
     run_sources,
 )
 from studio.sources.model import snapshot_to_dict
-from studio.templates import compose_canvas_html, compose_scene_html
+from studio.templates import compose_canvas_html
 
 
 class FakeClock:
@@ -289,10 +288,9 @@ def test_snapshot_to_dict_shape():
     }
 
 
-def test_canvas_and_scene_html_identical_with_and_without_context():
+def test_canvas_html_identical_with_and_without_context():
     scene = apply_op(Scene.default(), {"type": "dropWidget", "widget": "weather", "target": "center"})
     assert compose_canvas_html(scene) == compose_canvas_html(scene, RenderContext.empty())
-    assert compose_scene_html(scene, "A") == compose_scene_html(scene, "A", RenderContext.empty())
 
 
 def test_run_sources_is_reexported():

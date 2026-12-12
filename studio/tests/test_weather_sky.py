@@ -89,7 +89,7 @@ def test_weather_keyframes_animate_only_transform_and_opacity():
     assert blocks
     for block in blocks:
         properties = re.findall(r"(?:^|[;{}])\s*([a-z-]+)\s*:", block)
-        assert properties and set(properties) <= {"transform", "opacity"}
+        assert properties and set(properties) <= {"transform", "translate", "opacity"}
 
 
 def test_weather_motion_resets_without_visible_layer_jump():

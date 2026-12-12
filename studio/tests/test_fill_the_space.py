@@ -7,7 +7,6 @@ Nothing here touches the network: the source tests inject `fetch`.
 """
 
 from studio.tests.source_preferences import SPORTS_TEAMS
-import json
 import re
 import time
 import types
@@ -35,22 +34,26 @@ def clock(region=None, width_percent=100):
         return widget_html(region or Region(widget="clock"), width_percent=width_percent)
 
 
-def test_clock_full_width_shows_the_long_date():
+def test_clock_full_width_shows_the_long_date_in_the_meta():
     html = clock()
     assert 'data-layout="full"' in html
-    assert '<div class="clock-date">Monday, September 28</div>' in html
+    # Observatory: the date lives in the frame's meta line (2026-12-07).
+    assert '<span class="obs-meta">Monday, September 28</span>' in html
 
 
-def test_clock_half_width_shows_the_short_date():
+def test_clock_half_width_shows_the_short_date_in_the_meta():
     html = clock(width_percent=50)
     assert 'data-layout="half"' in html
-    assert '<div class="clock-date">Mon, Sep 28</div>' in html
+    assert '<span class="obs-meta">Mon, Sep 28</span>' in html
     assert "Monday" not in html
 
 
 def test_clock_dispatch_forwards_width_percent_and_root_stays_first():
-    assert clock(width_percent=99).startswith('<div class="w-inner mode-contain" data-layout="half">')
-    assert clock(width_percent=100).startswith('<div class="w-inner mode-contain" data-layout="full">')
+    # The frame is the widget's root; the clock's own box keeps the layout
+    # attribute the width decided.
+    assert clock(width_percent=99).startswith('<div class="obs-frame">')
+    assert '<div class="w-inner mode-contain" data-layout="half">' in clock(width_percent=99)
+    assert '<div class="w-inner mode-contain" data-layout="full">' in clock(width_percent=100)
 
 
 def test_clock_css_hero_time_and_mixed_case_date():
@@ -183,7 +186,7 @@ def test_news_long_titles_all_rules_are_unchanged():
 # --- no font size under 16px in the touched blocks ---
 
 
-PREFIXES = {"clock": ".clock", "weather": ".weather", "news": ".news", "sports": ".sports"}
+PREFIXES = {"clock": ".clock", "weather": ".weather", "news": ".news", "sports": ".sports", "obs": ".obs"}
 
 
 @pytest.mark.parametrize("name", sorted(PREFIXES))
@@ -205,9 +208,9 @@ def test_no_font_size_in_the_new_css_can_fall_below_16px(name):
     assert checked
 
 
-def test_clock_time_seconds_and_ampm_keep_their_em_ratios():
-    assert "font-size:.38em" in _rule(".clock-seconds")
-    assert "font-size:.25em" in _rule(".clock-ampm")
+def test_clock_seconds_and_ampm_scale_with_a_16px_floor():
+    assert "font-size:max(16px,.38em)" in _rule(".clock-seconds")
+    assert "font-size:max(16px,.25em)" in _rule(".clock-ampm")
 
 
 # --- sports widget: card ---
@@ -335,7 +338,7 @@ from studio.sources.sports_scores import (  # noqa: E402
     BASE, SportsScoresSource, _record,
 )
 from studio.tests.test_sports_scores_source import (  # noqa: E402
-    ATX, PHX, POR, FakeClock, TINY_PNG, base_routes, board, board_event, espn_team, iso,
+    ATX, POR, FakeClock, TINY_PNG, base_routes, board, board_event, espn_team, iso,
     json_body, respond, schedule_event, side as espn_side, walk_day,
 )
 

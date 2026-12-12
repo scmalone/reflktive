@@ -15,14 +15,12 @@ import io
 import threading
 import time
 
-import pytest
 
 from fastapi.testclient import TestClient
 
 from studio.media import MediaStaging
 from studio.server import create_app
 from studio.store import SceneStore
-from studio.video import VideoError
 
 
 class CountingRenderer:

@@ -36,6 +36,7 @@ class SourceRegistry:
     def __init__(self, clock: Callable[[], float] = time.time):
         self.clock = clock
         self._entries: dict[str, _Entry] = {}
+        self._removed: dict[str, float] = {}
         self._subscribers: list[Callable[[Event, SourceSnapshot], None]] = []
 
     def register(
@@ -45,6 +46,7 @@ class SourceRegistry:
         stale_after: float = DEFAULT_STALE_AFTER_SECONDS,
         idle_after: float | None = None,
     ) -> None:
+        self._removed.pop(source_id, None)
         entry = self._entries.get(source_id)
         if entry is None:
             self._entries[source_id] = _Entry(
@@ -75,6 +77,19 @@ class SourceRegistry:
             except Exception:
                 logger.exception("source subscriber failed; continuing")
         return snapshot
+
+    def remove(self, source_id: str) -> None:
+        """Drop a source and its data. Existing widgets show the loss."""
+        self._entries.pop(source_id, None)
+        self._removed[source_id] = self.clock()
+
+    def render_snapshots(self) -> dict[str, SourceSnapshot]:
+        """Include unavailable views for removed sources without listing them as live."""
+        return {
+            **self.snapshots(),
+            **{source_id: SourceSnapshot(source_id, "unavailable", updated_at=at)
+               for source_id, at in self._removed.items()},
+        }
 
     def subscribe(
         self, callback: Callable[[Event, SourceSnapshot], None]

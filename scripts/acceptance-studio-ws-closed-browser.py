@@ -182,7 +182,12 @@ def group_half_open(browser, base: str, errors: list[str]) -> None:
         except Exception as exc:
             state = page.evaluate("() => ({readyState: ws.readyState, wsClosed, normalReconciled, ping: wsPingNonce, age: Date.now() - wsLastMessageAt, banner: !!document.getElementById('connBanner')})")
             raise AssertionError(f"liveness timeout did not close the unresponsive socket: {state}") from exc
+        offline = page.evaluate("() => ({state: connectionState(), paused: editsPaused()})")
+        require(offline["paused"] and offline["state"] in ("reconnecting", "catching-up"),
+                f"a dropped socket did not read as reconnecting: {offline}")
         page.wait_for_function("() => ws !== window.__oldSocket && ws.readyState === 1 && normalReconciled", timeout=15000)
+        require(page.evaluate("() => connectionState() === 'online' && !editsPaused()"),
+                "the reconciled page did not read as online")
         require(page.evaluate("() => window.__marker === 1"), "half-open recovery reloaded the page")
         require(page.evaluate("() => scene.regions[0].widget") == expected_widget, "scene changed during half-open recovery")
         page.wait_for_function(

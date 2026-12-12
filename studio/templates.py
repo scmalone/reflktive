@@ -8,9 +8,6 @@ from studio.sources.context import RenderContext
 from studio.widgets import widget_html
 from studio.widgets.state import source_view
 
-_VARIANT_CSS = {"A": "/static/console.css", "B": "/static/workbench.css"}
-_VARIANT_CLASS = {"A": "A", "B": "B"}
-
 # Primary states that swap in the fallback body (U5). Idle does not: the
 # session ended, and U4's dimmed primary is the correct treatment there.
 _FALLBACK_STATES = frozenset({"error", "unavailable"})
@@ -94,13 +91,13 @@ def _slot_div(
         body = boundary.widget(region, context, width_percent=percent, slot_index=index)
         opening = boundary.close(
             f'<div class="region widget" id="region-{index}" '
-            f'data-align-h="{region.alignH}" data-align-v="{region.alignV}" '
+            f'data-align-h="center" data-align-v="center" '
             f'data-slot="{index}" style="{_flex_style(percent)}">'
         )
         return f"{opening}{body}</div>"
     opening = (
         f'<div class="region widget" id="region-{index}" '
-        f'data-align-h="{region.alignH}" data-align-v="{region.alignV}" '
+        f'data-align-h="center" data-align-v="center" '
         f'data-slot="{index}" data-source-state="{view.state}" '
         f'style="{_flex_style(percent)}">'
     )
@@ -161,23 +158,6 @@ def _build_canvas(
       <div class="divider"></div>
       {region1}{overlay_html}
     </div>'''
-
-
-def compose_scene_html(scene: Scene, variant: str, context: RenderContext | None = None) -> str:
-    if variant not in _VARIANT_CSS:
-        raise ValueError(f"unknown variant {variant!r}")
-
-    canvas = _build_canvas(scene, context)
-
-    return f'''<!doctype html>
-<html><head><meta charset="utf-8">
-<link rel="stylesheet" href="/static/widgets.css">
-<link rel="stylesheet" href="{_VARIANT_CSS[variant]}">
-</head><body>
-<div class="{_VARIANT_CLASS[variant]}">
-{canvas}
-</div>
-</body></html>'''
 
 
 def compose_canvas_html(

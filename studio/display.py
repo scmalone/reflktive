@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
@@ -115,8 +116,77 @@ def load_rules(path: Path | None) -> tuple[list[dict], list[str]]:
     return rules, warnings
 
 
+DAY_NAMES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def _clock_minutes(value: object) -> int | None:
+    """Minutes after midnight for a strict HH:MM string, or None."""
+    if not isinstance(value, str) or len(value) != 5 or value[2] != ":":
+        return None
+    hours, minutes = value[:2], value[3:]
+    if not (hours.isdigit() and minutes.isdigit()):
+        return None
+    hour, minute = int(hours), int(minutes)
+    if hour > 23 or minute > 59:
+        return None
+    return hour * 60 + minute
+
+
+def _parse_time_condition(raw: object) -> dict | str:
+    """The parsed `if.time` object, or the reason it was skipped."""
+    if not isinstance(raw, dict):
+        return '"if.time" must be an object with "start" and "end"'
+    extra = sorted(set(raw) - {"start", "end", "days"})
+    if extra:
+        return f'"if.time" has unknown keys: {", ".join(extra)}'
+    start, end = raw.get("start"), raw.get("end")
+    for name, value in (("start", start), ("end", end)):
+        if _clock_minutes(value) is None:
+            return f'"if.time.{name}" must be "HH:MM"'
+    if start == end:
+        return '"if.time.start" and "end" must differ'
+    days = raw.get("days", list(DAY_NAMES))
+    if not isinstance(days, list) or not days:
+        return '"if.time.days" must be a non-empty list of day names'
+    parsed_days: list[str] = []
+    for day in days:
+        if not isinstance(day, str) or day not in DAY_NAMES:
+            return f'"if.time.days" must use: {", ".join(DAY_NAMES)}'
+        if day in parsed_days:
+            return f'"if.time.days" repeats {day}'
+        parsed_days.append(day)
+    return {"time": {"start": start, "end": end, "days": parsed_days}}
+
+
+def _time_matches(condition: dict, moment: datetime) -> bool:
+    """Whether local `moment` falls in the condition's window.
+
+    Start is inclusive, end exclusive. A start later than the end is an
+    overnight window; its `days` name the day the window starts, so a Friday
+    22:00-06:00 window also covers Saturday morning.
+    """
+    start = _clock_minutes(condition["start"])
+    end = _clock_minutes(condition["end"])
+    if start is None or end is None or start == end:
+        return False
+    days = {DAY_NAMES.index(day) for day in condition.get("days", DAY_NAMES)}
+    day = moment.weekday()
+    minutes = moment.hour * 60 + moment.minute
+    if start < end:
+        return day in days and start <= minutes < end
+    if minutes >= start:
+        return day in days
+    if minutes < end:
+        return ((day - 1) % 7) in days
+    return False
+
+
 def _parse_rule(entry: object) -> dict | str:
-    """One parsed rule, or the reason it was skipped."""
+    """One parsed rule, or the reason it was skipped.
+
+    A rule's `if` is either a source condition (`source` and `state`) or a
+    schedule condition (`time` with `start`, `end` and optional `days`).
+    """
     if not isinstance(entry, dict):
         return "entry must be an object"
     extra = sorted(set(entry) - {"if", "show"})
@@ -124,7 +194,18 @@ def _parse_rule(entry: object) -> dict | str:
         return f"unknown keys: {', '.join(extra)}"
     condition = entry.get("if")
     if not isinstance(condition, dict):
-        return '"if" must be an object with "source" and "state"'
+        return '"if" must be an object with "source" and "state", or with "time"'
+    show = entry.get("show")
+    if isinstance(show, bool) or not isinstance(show, int) or not 1 <= show <= NUM_SLOTS:
+        return f'"show" must be a slot 1-{NUM_SLOTS}'
+    if "time" in condition:
+        extra = sorted(set(condition) - {"time"})
+        if extra:
+            return f'"if" has unknown keys: {", ".join(extra)}'
+        parsed = _parse_time_condition(condition["time"])
+        if isinstance(parsed, str):
+            return parsed
+        return {"if": parsed, "show": show}
     extra = sorted(set(condition) - {"source", "state"})
     if extra:
         return f'"if" has unknown keys: {", ".join(extra)}'
@@ -134,9 +215,6 @@ def _parse_rule(entry: object) -> dict | str:
     state = condition.get("state")
     if state not in SOURCE_STATES:
         return f'"if.state" must be one of: {", ".join(SOURCE_STATES)}'
-    show = entry.get("show")
-    if isinstance(show, bool) or not isinstance(show, int) or not 1 <= show <= NUM_SLOTS:
-        return f'"show" must be a slot 1-{NUM_SLOTS}'
     return {"if": {"source": source, "state": state}, "show": show}
 
 
@@ -196,10 +274,11 @@ class DisplayController:
     `rules` is the parsed rule list (see `load_rules`), `clock` an injected
     zero-arg float callable, and `snapshots` an optional injected lookup
     returning the current `{source_id: SourceSnapshot}` map — without it, no
-    rule can match. `settings` is a dict as produced by `load_settings`;
-    with none, the defaults apply. Evaluation is lazy: every
-    `displayed_scene()` call recomputes and records the decision; `trace()`
-    returns the last one.
+    source rule can match. `local_time` maps a clock reading to local wall
+    time for schedule rules (the default is `datetime.fromtimestamp`).
+    `settings` is a dict as produced by `load_settings`; with none, the
+    defaults apply. Evaluation is lazy: every `displayed_scene()` call
+    recomputes and records the decision; `trace()` returns the last one.
 
     The agent-waiting interrupt tier (U13) is fed by `on_event`, wired as a
     registry subscriber. The registry keeps only each source's latest
@@ -217,11 +296,13 @@ class DisplayController:
         *,
         snapshots: Callable[[], dict[str, SourceSnapshot]] | None = None,
         settings: dict | None = None,
+        local_time: Callable[[float], datetime] | None = None,
     ):
         self.store = store
         self.rules = rules
         self.clock = clock
         self.snapshots = snapshots
+        self._local_time = local_time or datetime.fromtimestamp
         # The owner's pinned slot (1-based) while manual override is active,
         # else None. Runtime state only: never a scene or slots.json change,
         # and it resets on restart to whatever automation decides.
@@ -377,20 +458,6 @@ class DisplayController:
         """The pinned slot, or None while automation decides. Read-only."""
         return self._override_slot
 
-    def restore_override(self, slot: int | None) -> None:
-        """Restore a previously recorded hold without bumping any epoch.
-
-        `None` clears the hold, matching Resume. Undo uses this to put the
-        prior output-control decision back only when its history entry
-        belongs to the current output epoch.
-        """
-        if slot is None:
-            self._override_slot = None
-        else:
-            self.store.slots_scene(slot)  # validates before any mutation
-            self._override_slot = slot
-        self.displayed_scene()
-
     def show_slot(self, slot: int) -> None:
         """Pin the display to `slot` until `resume_automation`.
 
@@ -400,7 +467,7 @@ class DisplayController:
         like the ws payload — carries the override even while video playback
         means no render will happen.
         """
-        scene = self.store.slots_scene(slot)  # validates before any mutation
+        self.store.slots_scene(slot)  # validates before any mutation
         self._override_slot = slot
         self.displayed_scene()
 
@@ -455,25 +522,39 @@ class DisplayController:
 
         evaluated: list[dict] = []
         live = snapshots
+        moment = self._local_time(self.clock())
         for index, rule in enumerate(self.rules):
             condition = rule["if"]
-            snapshot = live.get(condition["source"])
-            # An expired source (silent past stale_after, U21) matches no
-            # rule, as the retired "stale" state did.
-            matched = (
-                snapshot is not None
-                and not snapshot.expired
-                and snapshot.state == condition["state"]
-            )
+            if "time" in condition:
+                window = condition["time"]
+                matched = _time_matches(window, moment)
+                detail = (
+                    f"{window['start']}-{window['end']} on "
+                    f"{', '.join(window.get('days', DAY_NAMES))}"
+                )
+            else:
+                snapshot = live.get(condition["source"])
+                # An expired source (silent past stale_after, U21) matches no
+                # rule, as the retired "stale" state did.
+                matched = (
+                    snapshot is not None
+                    and not snapshot.expired
+                    and snapshot.state == condition["state"]
+                )
+                detail = f"{condition['source']} is {condition['state']}"
             evaluated.append({"rule": index, "matched": matched})
             if matched:
                 slot = rule["show"]
+                reason = (
+                    f"{detail} matches at {moment:%H:%M}; showing slot {slot}"
+                    if "time" in condition
+                    else f"{detail}; showing slot {slot}"
+                )
                 return self.store.slots_scene(slot), {
                     "tier": TIER_RULE_MATCH,
                     "rule": index,
                     "slot": slot,
-                    "reason": f"{condition['source']} is {condition['state']}; "
-                    f"showing slot {slot}",
+                    "reason": reason,
                     "evaluated": evaluated,
                 }
         return self.store.fallback_scene(), {

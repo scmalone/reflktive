@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## [0.2.0]
+
+### Added
+
+- Time-of-day rules can show a saved scene on selected days or overnight. Choose another scene manually and resume automation when ready.
+- Sources can set up and test public HTTPS JSON providers, import and remove local manifests, and enable or disable providers. GitHub repo stats and Air quality ship as examples.
+- Mark up a Studio preview and save the annotated image locally.
+- Automatic Weather can follow this Mac with location permission, even with the editor closed. Weather also supports opt-in nearby photos, Chicago day and night artwork, and optional motion on the current weather icon.
+
+### Changed
+
+- Open Canvas gives the LCD preview more room and puts widget settings directly beneath it. Sources sits beside More, and the scene picker appears when a second scene is saved.
+- Clock, System Health, AI Usage, AI Sessions, News and Timer use updated Observatory layouts. System Health shows recent trends, large clocks fit both panel widths, and Sessions pills are larger.
+- My Data fits additional rows with an overflow count, and Sports shows the full next opponent when available.
+- The Add widget picker lists usable widgets. Existing scenes with unsupported media types still show a clear unavailable message.
+- The README opens with a short browser demo filmed with sample data.
 
 ## [0.1.1]
 

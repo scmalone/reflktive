@@ -61,7 +61,6 @@ TRACKED: tuple[dict, ...] = (
 # attach to a tracked OpenAI service.
 OPENAI_TITLE_WORDS = ("codex", "cli", "api")
 
-SHOW_AT = "degraded"
 TOAST_AT = "major"
 RESOLVED_HOLD = 300
 BADGE_AFTER = 300

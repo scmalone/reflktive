@@ -24,7 +24,8 @@ import studio.templates as templates
 from studio.events import Event
 from studio.preview_fixtures import build_preview
 from studio.scene import Scene
-from studio.server import (
+from studio.server import create_app
+from studio.state_previews import (
     PREVIEW_MAX_BODY_BYTES,
     PREVIEW_MIN_INTERVAL_SECONDS,
     PREVIEW_REASON_BUSY,
@@ -32,7 +33,6 @@ from studio.server import (
     PREVIEW_REASON_SETTINGS_INVALID,
     PREVIEW_REASON_SUPERSEDED,
     PREVIEW_REASON_WIDGET_FAILED,
-    create_app,
 )
 from studio.sources.registry import SourceRegistry
 from studio.store import SceneStore
@@ -565,7 +565,7 @@ def test_preview_never_sends_a_frame_or_broadcasts(tmp_path, monkeypatch):
     async def no_broadcast(*args, **kwargs):
         broadcasts.append(args)
 
-    monkeypatch.setattr("studio.server.broadcast_safe", no_broadcast)
+    monkeypatch.setattr("studio.web.broadcast_safe", no_broadcast)
 
     response = preview(env.client, state="normal")
     assert response.status_code == 200
@@ -789,7 +789,7 @@ def test_a_superseded_draft_is_dropped_instead_of_drawn(tmp_path):
 
 
 def test_in_flight_previews_are_bounded(tmp_path, monkeypatch):
-    monkeypatch.setattr("studio.server.PREVIEW_MAX_INFLIGHT", 1)
+    monkeypatch.setattr("studio.state_previews.PREVIEW_MAX_INFLIGHT", 1)
     env = make_app(tmp_path, full_scene("system_health"))
     env.hook.gate = threading.Event()
     env.hook.entered.clear()

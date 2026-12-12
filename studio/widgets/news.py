@@ -18,6 +18,7 @@ import math
 from studio.scene import Region
 from studio.sources.context import RenderContext
 from studio.widget_specs import default_settings
+from studio.widgets.frame import age_text, count_text, frame
 
 BUFFER_SIZE = 12
 ROWS_FULL = 5
@@ -30,6 +31,8 @@ ROWS_ALL_HALF = 2
 # Feed id -> its on/off setting. A story from a feed with no switch (a feed
 # added to FEEDS before its setting) shows rather than vanishing.
 FEED_SWITCHES = {"ars": "feedArs", "electrek": "feedElectrek"}
+# Feed id -> the footer's display name, matching `studio.sources.news.FEEDS`.
+FEED_NAMES = {"ars": "Ars Technica", "electrek": "Electrek"}
 
 
 def render_news(
@@ -41,24 +44,39 @@ def render_news(
     full = width_percent >= 100
     now = context.now if context is not None else 0.0
 
-    if not any(settings[key] for key in FEED_SWITCHES.values()):
+    feeds_on = [feed for feed, key in FEED_SWITCHES.items() if settings[key]]
+    stories = _buffer(_stories(context), settings) if feeds_on else []
+    if not feeds_on:
         body = _empty("Turn on a feed in the tune rail")
+    elif not stories:
+        body = _empty("No stories from these feeds yet")
+    elif look == "rows":
+        body = _rows(stories, settings, now, full, long_titles == "all")
+    elif look == "roll":
+        body = _roll(stories, settings, now)
     else:
-        stories = _buffer(_stories(context), settings)
-        if not stories:
-            body = _empty("No stories from these feeds yet")
-        elif look == "rows":
-            body = _rows(stories, settings, now, full, long_titles == "all")
-        elif look == "roll":
-            body = _roll(stories, settings, now)
-        else:
-            body = _focus(stories, settings, now, full)
+        body = _focus(stories, settings, now, full)
 
     layout = "full" if full else "half"
-    return (
+    framed = (
         f'<div class="w-inner mode-{region.sizeMode} news-fill news-{look}" '
         f'data-layout="{layout}" data-long="{long_titles}">{body}</div>'
     )
+    snapshot = _snapshot(context)
+    meta = "Feeds off" if not feeds_on else (
+        age_text(now, snapshot.updated_at) if snapshot is not None else ""
+    )
+    return frame(
+        framed,
+        title="News",
+        meta=meta,
+        foot_left=" \u00b7 ".join(FEED_NAMES[feed] for feed in feeds_on),
+        foot_right=count_text(len(stories), "story", "stories") if stories else "",
+    )
+
+
+def _snapshot(context: RenderContext | None):
+    return context.sources.get("news") if context is not None else None
 
 
 def _stories(context: RenderContext | None) -> list[dict]:

@@ -6,7 +6,9 @@ The condition registry owns labels; the selected templates own text styling.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
+from html import escape
 import math
 
 from studio.scene import Region
@@ -144,6 +146,17 @@ def render_weather(
 ) -> str:
     settings = default_settings("weather") | region.settings
     snapshot = context.sources.get("weather") if context is not None else None
+    fallback = ''
+    if settings["template"] == "Automatic":
+        settings["template"] = "Default"
+        device = context.sources.get("device_weather") if context is not None else None
+        if device is not None and device.state == "active" and not device.expired:
+            snapshot = device
+            context = replace(context, sources={**context.sources, "weather": device})
+        else:
+            reason = device.error if device and device.error else "Waiting for device location"
+            display = "Using saved Weather location" if snapshot and snapshot.data.get("place") else "Set up device location in Sources"
+            fallback = f'<div class="device-weather-fallback">{escape(display)} · {escape(reason)}</div>'
     data = snapshot.data if snapshot is not None else {}
 
     from studio.widgets.weather_templates import present, is_day_at
@@ -154,4 +167,6 @@ def render_weather(
     motion_epoch = settings.get("_weather_motion_epoch", 0) if settings["animation"] == "Paused" else None
     motion_offset = settings.get("_weather_motion_offset", 0)
     sky = _scene_html(condition, is_day, data, context.now, motion_epoch, motion_offset) if snapshot is not None else ""
+    if fallback:
+        sky += fallback
     return present(region, context, width_percent, settings, sky)

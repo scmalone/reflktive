@@ -20,6 +20,21 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Leak check on the pushed range
+        env:
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE" ]; then
+            python scripts/check-push.py --range "$BASE...$HEAD_SHA"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            python scripts/check-push.py --range "$BEFORE..$SHA"
+          else
+            python scripts/check-push.py --range "HEAD~1..HEAD"
+          fi
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
@@ -45,5 +60,7 @@ jobs:
         run: python scripts/acceptance-studio-open-canvas-browser.py --port 18973
       - name: Reconnect and unavailable-connection behavior
         run: python scripts/acceptance-studio-ws-closed-browser.py --port 18983
+      - name: Advanced editor scene rail, Edit/Live and delivery truth
+        run: python scripts/acceptance-studio-s05a-console-browser.py --port 18990
       - name: Video playback and missing-decoder errors without a panel
         run: python scripts/acceptance-video-browser.py --port 18985

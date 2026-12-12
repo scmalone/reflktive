@@ -13,6 +13,7 @@ import pytest
 from studio.ops import apply_op, InvalidOpError
 from studio.scene import Scene
 from studio.templates import compose_canvas_html
+from studio.tests.editor_source import editor_source
 
 
 def _weather_full():
@@ -114,7 +115,10 @@ def test_set_region_fallback_accepts_a_capable_kind_and_keeps_the_rest():
     scene = _weather_full()
     new_scene = _with_fallback(scene, "clock")
     assert new_scene.regions[0].fallback == "clock"
-    assert new_scene.regions[0].settings == {"label": "", "showWind": True, "template": "Default", "animation": "Animated", "scenery": "Automatic"}  # weather defaults (label empty since U34)
+    assert new_scene.regions[0].settings == {
+        "label": "", "showWind": True, "template": "Default", "animation": "Animated", "scenery": "Automatic",
+        "animateCurrentIcon": False,
+    }  # weather defaults (label empty since U34)
     assert scene.regions[0].fallback == ""  # input scene untouched
 
 
@@ -310,13 +314,13 @@ def test_console_has_a_fallback_select_wired_to_the_set_region_fallback_op():
     # U17: the literal FALLBACK_CAPABLE pin moved to the parity test in
     # test_widget_specs.py, which compares the Console array to the server set.
     # U22: the field label is the consumer name for the fallback setting.
-    app = (Path(__file__).resolve().parent.parent / "static" / "app.js").read_text()
+    app = editor_source()
     assert "<label>If unavailable, show</label>" in app
     assert "type: 'setRegionFallback'" in app
 
 
 def test_console_fallback_rejection_is_logged_and_reverts_without_a_dedicated_surface():
-    app = (Path(__file__).resolve().parent.parent / "static" / "app.js").read_text()
+    app = editor_source()
     assert "msg.op === 'setRegionFallback'" in app
 
 

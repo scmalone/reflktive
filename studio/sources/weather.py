@@ -28,7 +28,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 # derived states, the best-guess ladder and `unavailable`.
 from studio.weather_symbols import resolve_condition
 
-from studio.sources.public_settings import weather_settings
+from studio.sources.locale_photo import BUNDLED_CITIES, NEARBY_ART, LocalePhoto
+from studio.sources.public_settings import weather_setup
 
 _FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 _FETCH_TIMEOUT_SECONDS = 10
@@ -232,6 +233,8 @@ class OpenMeteoSource:
         self._clock = clock if clock is not None else time.time
         self._configuration = (location, place) if location is not None else None
         self._configuration_loaded = location is not None
+        self._photo_city = None
+        self._photo = LocalePhoto()
         self._lock = threading.RLock()
         self._generation = 0
         self._last_good: float | None = None
@@ -242,9 +245,8 @@ class OpenMeteoSource:
         return self._generation
 
     def reload_settings(self) -> int:
-        configuration = weather_settings()
         with self._lock:
-            self._configuration = configuration
+            self._configuration, self._photo_city = weather_setup()
             self._configuration_loaded = True
             self._last_good = None
             self._cached = None
@@ -254,9 +256,10 @@ class OpenMeteoSource:
     def poll(self) -> dict:
         with self._lock:
             if not self._configuration_loaded:
-                self._configuration = weather_settings()
+                self._configuration, self._photo_city = weather_setup()
                 self._configuration_loaded = True
             configuration = self._configuration
+            photo_city = self._photo_city
             generation = self._generation
         if configuration is None:
             return {"kind": "error", "payload": {"message": "weather not configured"}}
@@ -272,6 +275,14 @@ class OpenMeteoSource:
             # attempt comes one cadence step later, and the widget keeps
             # showing the last real data under its error treatment.
             return {"kind": "error", "payload": {"message": "weather fetch failed"}}
+        if photo_city:
+            bundled = BUNDLED_CITIES.get(photo_city[1])
+            if bundled:
+                payload["bundled_locale"] = bundled
+            elif (photo := self._photo.resolve(photo_city)):
+                payload["locale_photo"] = photo
+            elif (nearby := NEARBY_ART.get(photo_city[1])):
+                payload["nearby_art"] = nearby
         with self._lock:
             if generation != self._generation:
                 return {"kind": "error", "payload": {"message": "weather settings changed"}}

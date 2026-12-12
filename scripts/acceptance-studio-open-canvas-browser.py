@@ -171,6 +171,9 @@ def studio_server(port: int, root: Path, *, slots: list | None = None,
         sources=[],
         scene_tick_seconds=tick,
         rules_path=rules_path,
+        # Production always has a provider manager; without one /providers
+        # 404s and the Sources space exercises only its failure path.
+        providers_state_path=data / "providers-state.json",
     )
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -300,19 +303,18 @@ def group_a(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
         client = Client(browser, base, errors, "fresh")
         try:
             require(not (data / "slots.json").exists(), "opening a fresh install wrote slots.json")
-            require(client.js("() => document.querySelectorAll('.oc-shelf-card').length") == 4,
-                    "the shelf does not have four choices")
-            require(client.js("() => !!document.getElementById('ocAddWidget') && !!document.getElementById('ocLayout') && !!document.getElementById('ocUndo')"),
+            require(client.js("() => document.querySelectorAll('.oc-shelf-card').length") == 5,
+                    "the shelf does not have five choices")
+            require(client.js("() => !!document.getElementById('ocAddWidget') && !!document.querySelector('[data-oc-layout-full]') && !!document.getElementById('ocUndo')"),
                     "Add widget, Layout and Undo are not all visible")
             require(not client.page.locator("#ocShow, #ocResume").count(), "obsolete output controls are visible")
             require(client.js("() => document.querySelector('#preview').hidden"), "empty canvas exposed the raster prompt")
-            client.page.click("#ocLayout")
             client.page.click('[data-oc-layout-split]')
             client.page.click('[data-oc-pick="clock"]')
             client.wait("() => scene.layout === 'split' && scene.regions[0]?.widget === 'clock' && scene.regions[1] === null")
             client.page.click("#ocUndo")
             client.wait("() => scene.layout === 'empty'")
-            for kind in ("weather", "system_health", "photo"):
+            for kind in ("weather", "system_health", "photo", "timer"):
                 client.wait(f"""() => {{
                     const img = document.querySelector('[data-oc-shelf-thumb="{kind}"]');
                     return !!img && img.tagName === 'IMG' && img.complete && img.naturalWidth > 0;
@@ -322,7 +324,6 @@ def group_a(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             before_frames = sink.count() if sink else 0
             client.page.evaluate("() => { window.__ocT0 = performance.now(); }")
             revision = client.js("() => normalRevision")
-            client.page.click("#ocLayout")
             client.page.click('[data-oc-layout-full]')
             client.page.click('[data-oc-pick="clock"]')
             client.wait("() => scene.layout === 'full' && scene.regions[0]?.widget === 'clock'")
@@ -364,7 +365,7 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             require(client.js("() => scene.layout === 'split' && scene.regions[0]?.widget === 'weather' && scene.regions[1]?.widget === 'clock'"),
                     "the existing weather+clock scene did not load")
             client.wait("() => document.querySelectorAll('.oc-template img').length >= 8")
-            require(client.js("() => !!document.querySelector('[data-oc-template=\"Austin skyline\"]') && !!document.querySelector('[data-oc-template=\"Austin Capitol\"]')"),
+            require(client.js("() => !!document.querySelector('[data-oc-card][data-card-value=\"Austin skyline\"]') && !!document.querySelector('[data-oc-card][data-card-value=\"Austin Capitol\"]')"),
                     "the Austin Weather templates are missing from the normal panel")
             require(client.js("() => normalFieldByKey(0, 'scenery')?.choices?.length === 7"),
                     "the Austin scenery setting is missing from the normal panel")
@@ -376,20 +377,22 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             # restores the clock every time.
             for kind in ("weather", "clock", "system_health"):
                 client.page.click('[data-oc-region="1"]')
-                client.page.click(f'[data-oc-shelf-kind="{kind}"]')
+                # The shelf shows only on an empty display, so this runs its
+                # quick-start path directly.
+                client.page.evaluate(f"() => normalPickWidget('{kind}', true)")
                 client.wait(f"() => scene.regions[1]?.widget === '{kind}'")
                 if kind == "weather":
                     client.wait("() => scene.regions[1]?.settings.template === 'Austin skyline'")
                 if kind == "clock":
                     client.wait("() => scene.regions[1]?.settings.style === 'Split-flap'")
-                    select_style = client.page.locator('[data-oc-setting][data-setting-key="style"]')
-                    require(select_style.is_visible(), "Clock style is missing from Appearance")
-                    require(select_style.locator("option").count() == 7, "the six approved clock styles must be selectable")
+                    cards = client.page.locator('[data-oc-card][data-card-key="style"]')
+                    require(cards.first.is_visible(), "Clock styles are missing from the panel")
+                    require(cards.count() == 7, "the six approved clock styles must be selectable")
                 client.wait("() => !document.getElementById('ocUndo').disabled", timeout=8)
                 client.page.click("#ocUndo")
                 client.wait("() => scene.regions[1]?.widget === 'clock'")
                 log(f"B2 shelf {kind}: commit and Undo passed")
-            client.page.click('[data-oc-shelf-kind="photo"]')
+            client.page.evaluate("() => normalPickWidget('photo', true)")
             client.wait("() => scene.layout === 'full' && scene.regions[0]?.widget === 'photo' && scene.regions[0]?.sizeMode === 'stretch'")
             require("mode-stretch" in httpx.get(base + "/render").text, "the LCD render did not use stretch")
             client.page.click("#ocUndo")
@@ -402,7 +405,7 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             wait_quiet(client, 0.3)
             require(client.js("() => selectedRegion === 1"), "clicking the right region did not select it")
             require(client.js("() => normalRevision") == revision, "selecting a region sent a composition change")
-            require(client.text(".oc-selected-title h2") == "Time", "the selected panel did not follow the clock region")
+            require(client.text(".oc-selected-title h2") == "Clock", "the selected panel did not follow the clock region")
 
             # Shelf replaces the selected region.
             revision_before = client.js("() => normalRevision")
@@ -417,8 +420,6 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             client.wait(f"() => scene.regions[1]?.widget === 'clock' && normalRevision === {revision_before + 2}")
 
             # Layout Full with two occupied regions asks Keep left/right.
-            client.page.click("#ocLayout")
-            client.wait("() => !!document.querySelector('.oc-popover')")
             client.page.click('[data-oc-layout-full]')
             client.wait("() => document.querySelectorAll('[data-oc-keep]').length === 2")
             client.page.click('[data-oc-keep="right"]')
@@ -432,7 +433,7 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             client.page.click('[data-oc-pick="photo"]')
             client.page.get_by_role("button", name="Full display", exact=True).click()
             client.wait("() => scene.layout === 'full' && scene.regions[0]?.widget === 'photo'")
-            photos = client.page.get_by_role("group", name="Sample photos")
+            photos = client.page.get_by_role("group", name="Photo", exact=True)
             require(photos.get_by_role("button").count() == 9, "sample photos are missing from the picker")
             photos.get_by_role("button", name="Forest path").click()
             client.wait("() => scene.regions[0].photoIndex === 1")
@@ -449,7 +450,8 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             width = canvas.bounding_box()["width"]
             right = {"x": width * 0.85, "y": 80}
             center = {"x": width * 0.5, "y": 80}
-            client.page.locator('[data-oc-shelf-kind="system_health"]').drag_to(canvas, target_position=right)
+            # The shelf shows only on an empty display; place as its drop does.
+            client.page.evaluate("() => normalPlaceWidget('system_health', 'right', true)")
             client.wait("() => scene.regions[1]?.widget === 'system_health'")
             client.page.locator('[data-oc-region="0"]').drag_to(canvas, target_position=right)
             client.wait("() => scene.regions[0]?.widget === 'system_health' && scene.regions[1]?.widget === 'weather'")
@@ -534,6 +536,7 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
 
             # Named tools open their intended views directly.
             for space, heading in (("sources", "Sources"), ("behavior", "Automation")):
+                client.page.click(".oc-menu summary")
                 client.page.locator(f'[data-oc-space="{space}"]').click()
                 client.page.get_by_role("heading", name=heading, exact=True).wait_for()
                 client.page.click("#debugSwitch")
@@ -566,7 +569,6 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             log("B7 passed: a simulated preview did not change the saved scene or revision")
 
             # Split and widget placement save atomically. Escape leaves the full layout.
-            client.page.click("#ocLayout")
             client.page.click('[data-oc-layout-full]')
             client.wait("() => document.querySelectorAll('[data-oc-keep]').length === 2")
             client.page.click('[data-oc-keep="right"]')
@@ -578,14 +580,12 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             require(client.page.locator('[data-oc-place]').count() == 3, "full scene chooser skipped placement")
             require(client.js("() => normalRevision") == revision_before, "choosing a widget replaced the full scene early")
             client.page.keyboard.press("Escape")
-            client.page.click("#ocLayout")
             client.page.click('[data-oc-layout-split]')
             client.page.locator(".oc-chooser").wait_for()
             client.page.keyboard.press("Escape")
             require(client.js("() => scene.layout") == "full", "Escape left a split layout")
-            require(client.js("() => document.activeElement?.id") == "ocLayout", "Escape did not return focus to Layout")
+            require(client.js("() => document.activeElement?.id") == "ocLayoutSplit", "Escape did not return focus to Split")
             require((data / "slots.json").read_bytes() == bytes_before, "cancelled split reached persistence")
-            client.page.click("#ocLayout")
             client.page.click('[data-oc-layout-split]')
             client.page.click('[data-oc-pick="weather"]')
             client.wait(f"() => scene.layout === 'split' && scene.regions[0]?.widget === 'clock' && scene.regions[1]?.widget === 'weather' && normalRevision === {revision_before + 1}")
@@ -596,7 +596,6 @@ def group_b(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
 
             # The constrained divider previews locally and coalesces a drag
             # gesture into one Undo entry.
-            client.page.click("#ocLayout")
             client.page.focus("#ocSplitPercent")
             for _ in range(5):
                 client.page.keyboard.press("ArrowRight")
@@ -712,6 +711,7 @@ def group_c(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             log("C2 passed: a second browser mirrored the same accepted scene")
 
             # External Debug draft blocks a normal commit and offers Debug.
+            second.page.click(".oc-menu summary")
             second.page.click("#debugSwitch")
             second.wait("() => !!document.querySelector('.console')")
             second.op({"type": "setWidgetSetting", "region": 0, "key": "label", "value": "Debug draft"})
@@ -762,6 +762,7 @@ def group_c(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             second.wait("() => !!document.querySelector('.open-canvas') && dirty === false")
             require(second.js("() => scene.regions[0].settings.label === 'Exit draft'"),
                     "Save and return did not persist the Debug draft")
+            second.page.click(".oc-menu summary")
             second.page.click("#debugSwitch")
             second.wait("() => !!document.querySelector('.console')")
             second.shot(screens, "debug")
@@ -770,22 +771,6 @@ def group_c(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             require(second.js("() => document.querySelectorAll('.open-canvas').length === 1 && document.querySelectorAll('#debugSwitch').length === 1"),
                     "Debug transition left duplicate shells or switches")
             log("C4 passed: Debug dirty exit offered Stay, a failed save kept Debug, Save and return persisted; no duplicate shells")
-
-            workbench = browser.new_page()
-            try:
-                workbench.goto(base + "/?variant=workbench")
-                workbench.locator(".open-canvas").wait_for()
-                workbench.locator("#debugSwitch").click()
-                workbench.locator(".B").wait_for()
-                workbench.locator("#debugSwitch").click()
-                workbench.locator(".open-canvas").wait_for()
-                workbench.locator('[data-oc-space="sources"]').click()
-                workbench.get_by_role("heading", name="Sources", exact=True).wait_for()
-                workbench.reload()
-                workbench.locator(".open-canvas").wait_for()
-                log("C4 Workbench passed: Debug opens and returns through the same switch")
-            finally:
-                workbench.close()
 
             # Websocket reconnect preserves input and disables mutations.
             client.page.focus('[data-oc-setting][data-setting-key="label"]')
@@ -859,7 +844,7 @@ def group_d(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
             # Alert takeover outranks the hold and says so.
             post_event(base, "agent:gate", "waiting", {"session_name": "Gate session"})
             client.page.click('[data-oc-region="0"]')
-            client.page.click('[data-oc-setting][data-setting-key="showWind"]')
+            client.page.click('[data-oc-switch][data-setting-key="showWind"]')
             client.wait("() => scene.regions[0].settings.showWind === false")
             client.wait("() => document.getElementById('ocStatusText')?.textContent === 'Displaying alert'")
             require(client.js("() => !!document.querySelector('.oc-canvas-notice')"),
@@ -916,8 +901,8 @@ def group_d(browser, root: Path, port: int, screens: Path, errors: list[str]) ->
                         f"Add widget is under 40px at {width}x{height}")
                 client.shot(screens, f"{name}-responsive")
             client.page.set_viewport_size({"width": 390, "height": 844})
-            require(client.js("() => { const s = document.querySelector('.oc-shelf'); return s.scrollWidth > s.clientWidth; }"),
-                    "the 390px shelf is not horizontally scrollable")
+            require(client.js("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+                    "the 390px page scrolls sideways")
             client.page.set_viewport_size({"width": 1440, "height": 1000})
 
             # Reduced motion and long labels.

@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import BinaryIO, Callable
 
 MAX_VIDEO_FPS = 30
-FRAME_INTERVAL_SECONDS = 1 / MAX_VIDEO_FPS
 
 FFMPEG_ENV_VAR = "STUDIO_FFMPEG"
 FFMPEG_FALLBACK_PATHS = (

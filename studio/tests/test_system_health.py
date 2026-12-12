@@ -26,14 +26,8 @@ FULL_METRICS = {
 # produces a snapshot with no metrics key at all.
 NO_METRICS_KEY = object()
 
-WAITING_HTML = (
-    '<div class="w-inner mode-contain sys-fill">'
-    '<div class="sys-empty">Waiting for system stats</div></div>'
-)
-NO_METRICS_HTML = (
-    '<div class="w-inner mode-contain sys-fill">'
-    '<div class="sys-empty">No metrics to show</div></div>'
-)
+EMPTY_WAITING = '<div class="sys-empty">Waiting for system stats</div>'
+EMPTY_NO_METRICS = '<div class="sys-empty">No metrics to show</div>'
 
 
 def sys_ctx(data=None, *, now=1000.0, state="active"):
@@ -48,7 +42,7 @@ def sys_ctx(data=None, *, now=1000.0, state="active"):
 
 
 def render(payload=FULL_METRICS, *, metrics=None, context="ctx", now=1000.0,
-           width_percent=None, **settings):
+           width_percent=None, history=None, **settings):
     """`payload` is the metrics object in the snapshot; `metrics` is the
     region's metrics setting (the default when None); remaining kwargs are
     further region settings."""
@@ -57,6 +51,8 @@ def render(payload=FULL_METRICS, *, metrics=None, context="ctx", now=1000.0,
         settings={**({"metrics": metrics} if metrics is not None else {}), **settings},
     )
     data = {} if payload is NO_METRICS_KEY else {"metrics": payload}
+    if history is not None:
+        data["history"] = history
     passed = sys_ctx(data, now=now) if context == "ctx" else context
     if width_percent is None:
         return widget_html(region, passed)
@@ -82,7 +78,8 @@ def tile(metric, level, label, value, context_text, bar=False):
 
 def test_widget_renders_one_tile_per_metric_in_setting_order():
     html = render()
-    assert html.startswith('<div class="w-inner mode-contain sys-fill">')
+    assert html.startswith('<div class="obs-frame">')
+    assert '<div class="w-inner mode-contain sys-fill">' in html
     order = ["cpu", "memory", "battery", "disk", "network"]
     positions = [html.index(f'data-metric="{m}"') for m in order]
     assert positions == sorted(positions)
@@ -326,18 +323,25 @@ def test_grid_columns_follow_the_page_tile_count():
 
 
 def test_no_snapshot_or_no_metrics_object_waits_for_stats():
-    for context in (None, sys_ctx()):
-        html = widget_html(Region(widget="system_health"), context)
-        assert html == WAITING_HTML
+    html = widget_html(Region(widget="system_health"), None)
+    assert EMPTY_WAITING in html
+    assert '<span class="obs-meta">Waiting for stats</span>' in html
     for data in (NO_METRICS_KEY, None, "junk"):
-        assert render(data) == WAITING_HTML
+        html = render(data)
+        assert EMPTY_WAITING in html
+        # The snapshot exists but carries no metrics: the meta names the
+        # age of that (empty) update rather than claiming it is missing.
+        assert '<span class="obs-meta">Updated 10s ago</span>' in html
 
 
 def test_an_empty_metric_list_says_there_is_nothing_to_show():
-    assert render({}) == NO_METRICS_HTML
-    data = {k: v for k, v in FULL_METRICS.items() if k != "battery"}
-    assert render(data, metrics="battery") == NO_METRICS_HTML
-    assert render(FULL_METRICS, metrics="bogus") == NO_METRICS_HTML
+    for html in (
+        render({}),
+        render({k: v for k, v in FULL_METRICS.items() if k != "battery"}, metrics="battery"),
+        render(FULL_METRICS, metrics="bogus"),
+    ):
+        assert EMPTY_NO_METRICS in html
+        assert '<span class="obs-meta">Updated 10s ago</span>' in html
 
 
 # --- escaping and untrusted data ---
@@ -449,3 +453,34 @@ def test_widgets_css_wraps_the_context_line_with_a_two_line_backstop():
     assert "nowrap" not in rule and "text-overflow" not in rule
     # The lone-tile override keeps the same floor shape.
     assert "font-size:max(16px,min(26px,8cqh))" in css
+
+
+# --- Observatory sparklines (2026-12-07) ---
+
+
+def test_history_draws_one_sparkline_per_series_with_two_points():
+    html = render(history={"cpu": [10.0, 20.0, 30.0], "memory": [5.0, 5.0, 5.0]})
+    assert html.count('class="sys-spark"') == 2
+    # 10..30 fills the 0..30 viewBox with a 2 px pad; a flat series sits
+    # on the middle line instead of dividing by zero.
+    assert '<polyline points="0.0,28.0 50.0,15.0 100.0,2.0"/>' in html
+    assert '<polyline points="0.0,15.0 50.0,15.0 100.0,15.0"/>' in html
+
+
+def test_a_single_point_draws_no_sparkline():
+    assert "sys-spark" not in render(history={"cpu": [42.0]})
+
+
+def test_history_junk_is_ignored():
+    html = render(history={"cpu": [1.0, None, "x", 3.0], "bogus": [1.0, 2.0]})
+    assert html.count('class="sys-spark"') == 1  # cpu's two usable numbers
+    assert 'data-metric="bogus"' not in html
+
+
+def test_history_must_be_an_object():
+    assert "sys-spark" not in render(history=[1, 2, 3])
+
+
+def test_hiding_network_hides_its_footer_rates():
+    html = render(metrics="cpu")
+    assert "↓" not in html and "↑" not in html

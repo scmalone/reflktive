@@ -1,4 +1,4 @@
-"""U36's flat 64-unit condition glyphs, independent of a browser."""
+"""Instrument 64-unit condition glyphs, independent of a browser."""
 
 import math
 import re
@@ -38,7 +38,7 @@ def test_night_swaps_only_glyphs_that_contain_a_sun():
         assert (day != night) == (condition in SUN_CONDITIONS)
 
 
-def test_sun_rays_are_radial_and_attached_to_the_disc():
+def test_sun_rays_are_radial_with_a_gap_around_the_disc():
     root = _root("clear", True)
     ns = {"svg": "http://www.w3.org/2000/svg"}
     rays = root.findall(".//svg:line[@data-ray]", ns)
@@ -48,8 +48,8 @@ def test_sun_rays_are_radial_and_attached_to_the_disc():
         x2, y2 = float(ray.attrib["x2"]), float(ray.attrib["y2"])
         near = math.hypot(x1 - 32, y1 - 32)
         far = math.hypot(x2 - 32, y2 - 32)
-        assert math.isclose(near, 11, abs_tol=0.02)
-        assert math.isclose(far, 21, abs_tol=0.02)
+        assert math.isclose(near, 15, abs_tol=0.02)
+        assert math.isclose(far, 24, abs_tol=0.02)
         assert math.isclose((x1 - 32) * (y2 - 32), (y1 - 32) * (x2 - 32), abs_tol=0.02)
 
 

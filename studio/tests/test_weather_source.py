@@ -115,7 +115,6 @@ def test_recorded_fixture_poll_maps_to_the_weather_payload():
 def test_s02_forecast_payload_uses_five_provider_local_days_and_real_details(monkeypatch):
     """S02 adds local daily cells and optional current readings without
     claiming a daily night/day observation for S03's daytime icon rendering."""
-    import studio.sources.weather as weather_module
 
     fetch = Recorder(FORECAST_REPORT)
     result = OpenMeteoSource(fetch_json=fetch, clock=StepClock(), location="1.8721,-157.4278", place=WEATHER_PLACE).poll()

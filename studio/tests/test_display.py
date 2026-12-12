@@ -6,10 +6,11 @@ work-returned toast window.
 """
 import json
 import logging
+from datetime import datetime
 
 import pytest
 
-from studio.display import DEFAULT_SETTINGS, DisplayController, load_rules, load_settings
+from studio.display import DAY_NAMES, DEFAULT_SETTINGS, DisplayController, load_rules, load_settings
 from studio.events import Event
 from studio.ops import InvalidOpError
 from studio.scene import Scene
@@ -1006,3 +1007,191 @@ def test_a_dirty_draft_never_reaches_the_ladder(tmp_path):
     assert scene == store.fallback_scene()
     assert controller.trace()["tier"] == "active-slot"
     assert controller.trace()["slot"] == store.active_slot
+
+
+# --- schedule rules (2026-12-07) ---
+
+
+WEEKDAY = {"start": "09:00", "end": "17:00", "days": ["mon", "tue", "wed", "thu", "fri"]}
+
+
+def make_schedule_controller(tmp_path, rule, moment, *, active: int = 1):
+    store = make_store(tmp_path, active=active)
+    registry = make_registry(clock=FakeClock())
+    return DisplayController(
+        store,
+        [rule],
+        registry.clock,
+        snapshots=registry.snapshots,
+        local_time=lambda now: moment,
+    )
+
+
+def test_time_rule_matches_inside_its_window_and_shows_its_slot(tmp_path):
+    moment = datetime(2026, 12, 7, 10, 30)  # a Monday
+    controller = make_schedule_controller(
+        tmp_path, {"if": {"time": WEEKDAY}, "show": 2}, moment
+    )
+    assert displayed_label(controller) == "Slot Two"
+    trace = controller.trace()
+    assert trace["tier"] == "rule-match"
+    assert trace["slot"] == 2
+    assert "09:00-17:00" in trace["reason"]
+    assert "10:30" in trace["reason"]
+
+
+def test_time_rule_start_is_inclusive_and_end_is_exclusive(tmp_path):
+    rule = {"if": {"time": WEEKDAY}, "show": 2}
+    cases = [
+        (datetime(2026, 12, 7, 8, 59), "Slot One"),
+        (datetime(2026, 12, 7, 9, 0), "Slot Two"),
+        (datetime(2026, 12, 7, 16, 59), "Slot Two"),
+        (datetime(2026, 12, 7, 17, 0), "Slot One"),
+    ]
+    for moment, label in cases:
+        controller = make_schedule_controller(tmp_path, rule, moment)
+        assert displayed_label(controller) == label, moment
+
+
+def test_time_rule_days_limit_the_window(tmp_path):
+    rule = {"if": {"time": WEEKDAY}, "show": 2}
+    saturday = datetime(2026, 12, 5, 10, 30)
+    monday = datetime(2026, 12, 7, 10, 30)
+    assert displayed_label(make_schedule_controller(tmp_path, rule, saturday)) == "Slot One"
+    assert displayed_label(make_schedule_controller(tmp_path, rule, monday)) == "Slot Two"
+
+
+def test_time_rule_without_days_matches_every_day(tmp_path):
+    rule = {"if": {"time": {"start": "09:00", "end": "17:00"}}, "show": 2}
+    saturday = datetime(2026, 12, 5, 10, 30)
+    assert displayed_label(make_schedule_controller(tmp_path, rule, saturday)) == "Slot Two"
+
+
+def test_overnight_window_covers_the_next_morning_and_uses_the_start_day(tmp_path):
+    rule = {
+        "if": {"time": {"start": "22:00", "end": "06:00", "days": ["fri"]}},
+        "show": 2,
+    }
+    cases = [
+        (datetime(2026, 12, 4, 21, 59), "Slot One"),   # Friday, before start
+        (datetime(2026, 12, 4, 22, 0), "Slot Two"),    # Friday, start
+        (datetime(2026, 12, 5, 5, 59), "Slot Two"),    # Saturday, before end
+        (datetime(2026, 12, 5, 6, 0), "Slot One"),     # Saturday, end
+        (datetime(2026, 12, 5, 22, 0), "Slot One"),    # Saturday is not a start day
+    ]
+    for moment, label in cases:
+        controller = make_schedule_controller(tmp_path, rule, moment)
+        assert displayed_label(controller) == label, moment
+
+
+def test_time_rule_does_not_need_a_snapshots_lookup(tmp_path):
+    store = make_store(tmp_path)
+    controller = DisplayController(
+        store,
+        [{"if": {"time": WEEKDAY}, "show": 2}],
+        FakeClock(),
+        local_time=lambda now: datetime(2026, 12, 7, 10, 30),
+    )
+    assert displayed_label(controller) == "Slot Two"
+
+
+def test_list_order_decides_between_a_time_rule_and_a_source_rule(tmp_path):
+    moment = datetime(2026, 12, 7, 10, 30)
+    registry = make_registry(clock=FakeClock())
+    store = make_store(tmp_path)
+    time_rule = {"if": {"time": WEEKDAY}, "show": 2}
+    source_rule = {"if": {"source": "agent:test", "state": "active"}, "show": 3}
+
+    time_first = DisplayController(
+        store, [time_rule, source_rule], registry.clock,
+        snapshots=registry.snapshots, local_time=lambda now: moment,
+    )
+    assert displayed_label(time_first) == "Slot Two"
+    assert time_first.trace()["rule"] == 0
+
+    source_first = DisplayController(
+        store, [source_rule, time_rule], registry.clock,
+        snapshots=registry.snapshots, local_time=lambda now: moment,
+    )
+    assert displayed_label(source_first) == "Slot Three"
+    assert source_first.trace()["rule"] == 0
+
+
+def test_time_rule_trace_evaluates_the_rules_before_it(tmp_path):
+    moment = datetime(2026, 12, 7, 10, 30)
+    registry = make_registry(clock=FakeClock())
+    rules = [
+        {"if": {"source": "agent:missing", "state": "active"}, "show": 3},
+        {"if": {"time": WEEKDAY}, "show": 2},
+    ]
+    controller = DisplayController(
+        make_store(tmp_path), rules, registry.clock,
+        snapshots=registry.snapshots, local_time=lambda now: moment,
+    )
+    assert displayed_label(controller) == "Slot Two"
+    assert controller.trace()["evaluated"] == [
+        {"rule": 0, "matched": False},
+        {"rule": 1, "matched": True},
+    ]
+
+
+# --- schedule rules: file parsing ---
+
+
+def test_load_rules_parses_a_time_rule(tmp_path):
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps({"rules": [{"if": {"time": WEEKDAY}, "show": 2}]}))
+    rules, warnings = load_rules(path)
+    assert warnings == []
+    assert rules == [{"if": {"time": WEEKDAY}, "show": 2}]
+
+
+def test_load_rules_time_rule_without_days_defaults_to_every_day(tmp_path):
+    path = tmp_path / "rules.json"
+    path.write_text(
+        json.dumps({"rules": [{"if": {"time": {"start": "09:00", "end": "17:00"}}, "show": 2}]})
+    )
+    rules, warnings = load_rules(path)
+    assert warnings == []
+    assert rules[0]["if"]["time"]["days"] == list(DAY_NAMES)
+
+
+@pytest.mark.parametrize(
+    "time, needle",
+    [
+        ("09:00-17:00", '"if.time" must be an object'),
+        ({"start": "9:00", "end": "17:00"}, '"if.time.start" must be "HH:MM"'),
+        ({"start": "09:00", "end": "24:00"}, '"if.time.end" must be "HH:MM"'),
+        ({"start": "09:00", "end": "09:00"}, "must differ"),
+        ({"start": "09:00", "end": "17:00", "days": []}, "non-empty list"),
+        ({"start": "09:00", "end": "17:00", "days": ["monday"]}, "must use:"),
+        ({"start": "09:00", "end": "17:00", "days": ["mon", "mon"]}, "repeats mon"),
+        ({"start": "09:00", "end": "17:00", "until": "18:00"}, "unknown keys"),
+    ],
+)
+def test_load_rules_rejects_bad_time_conditions(tmp_path, time, needle):
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps({"rules": [{"if": {"time": time}, "show": 2}]}))
+    rules, warnings = load_rules(path)
+    assert rules == []
+    assert len(warnings) == 1
+    assert needle in warnings[0]
+
+
+def test_a_rule_cannot_mix_source_and_time(tmp_path):
+    path = tmp_path / "rules.json"
+    path.write_text(
+        json.dumps(
+            {
+                "rules": [
+                    {
+                        "if": {"source": "weather", "state": "error", "time": WEEKDAY},
+                        "show": 2,
+                    }
+                ]
+            }
+        )
+    )
+    rules, warnings = load_rules(path)
+    assert rules == []
+    assert "unknown keys" in warnings[0]

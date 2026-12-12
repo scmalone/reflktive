@@ -28,7 +28,7 @@
   var data = studio.data;
   if (data === null || typeof data !== 'object') {
     line('bn-empty', 'No data pushed to push:' + studio.dataset);
-    line('bn-empty', 'POST /events (see HANDOFF.md)');
+    line('bn-empty', 'POST /events (see the README)');
     return;
   }
   var fields = (data.fields && typeof data.fields === 'object') ? data.fields : {};

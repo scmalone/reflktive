@@ -117,11 +117,9 @@ def test_traceback_logged_once_until_the_region_recovers(monkeypatch, caplog):
     assert len([r for r in caplog.records if r.levelno >= logging.ERROR]) == 1
 
 
-def test_console_compose_does_not_touch_the_panel_record(monkeypatch):
-    from studio.templates import compose_scene_html
-
+def test_an_unrecorded_compose_does_not_touch_the_panel_record(monkeypatch):
     _raise_for(monkeypatch, "photo")
-    html = compose_scene_html(_split(Region(widget="clock"), Region(widget="photo")), "A")
+    html = compose_canvas_html(_split(Region(widget="clock"), Region(widget="photo")), record=False)
     assert 'data-render-error="1"' in html
     assert not templates.render_failed(1)
 

@@ -20,6 +20,7 @@ import re
 from studio.scene import Region
 from studio.sources.context import RenderContext
 from studio.widget_specs import default_settings
+from studio.widgets.frame import age_text, count_text, frame
 
 _RING_RADIUS = 42
 _CIRCUMFERENCE = 2 * math.pi * _RING_RADIUS
@@ -31,10 +32,12 @@ _DEFAULT_LABEL = "Usage"
 def render_ai_usage(region: Region, context: RenderContext | None = None) -> str:
     settings = default_settings("ai_usage") | region.settings
     rings = _rings_from_context(context)
+    total = len(rings)
     kicker = html.escape(settings["label"])
     # U21: more than two rings page two at a time on the wall clock (the
     # system_health pattern), a clean cut with no transition.
     pages = math.ceil(len(rings) / _RINGS_PER_PAGE)
+    page = 0
     if pages > 1:
         page = int(context.now // settings["pageSeconds"]) % pages
         rings = rings[page * _RINGS_PER_PAGE:(page + 1) * _RINGS_PER_PAGE]
@@ -47,17 +50,33 @@ def render_ai_usage(region: Region, context: RenderContext | None = None) -> str
     # card says so explicitly instead of leaving only the dimmed kicker.
     # Rings in any state own the card; with no snapshot U4 owns the state.
     unavailable = (
-        f'          <div class="usage-unavailable">Usage unavailable</div>\n'
+        '          <div class="usage-unavailable">Usage unavailable</div>\n'
         if _snapshot_state(context) == "error" and not rings
         else ""
     )
-    return (
+    body = (
         f'<div class="w-inner mode-{region.sizeMode} usage-fill">'
         f'<div class="usage-card">\n'
         f'          <div class="usage-kicker">{kicker}</div>\n'
         f"{unavailable}"
         f'          <div class="usage-rings">{cells}</div>\n'
         f"        </div></div>"
+    )
+    snapshot = _snapshot(context)
+    # No page counter: the kicker names the providers instead (2026-10-20
+    # sitting), and paging is a clean cut.
+    meta = "Current allowance used"
+    foot_left = (
+        age_text(context.now, snapshot.updated_at)
+        if snapshot is not None
+        else "No readings yet"
+    )
+    return frame(
+        body,
+        title="AI usage",
+        meta=meta,
+        foot_left=foot_left,
+        foot_right=count_text(total, "provider") if total else "",
     )
 
 
@@ -70,10 +89,12 @@ def _provider_names(rings: list[dict]) -> list[str]:
     return names
 
 
+def _snapshot(context: RenderContext | None):
+    return context.sources.get("ai_usage") if context is not None else None
+
+
 def _snapshot_state(context: RenderContext | None) -> str | None:
-    if context is None:
-        return None
-    snapshot = context.sources.get("ai_usage")
+    snapshot = _snapshot(context)
     return None if snapshot is None else snapshot.state
 
 

@@ -3,6 +3,7 @@ from datetime import date, datetime
 from html import escape
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import math
+import re
 
 from studio.weather_icons import icon_svg
 from studio.weather_symbols import SCENES, condition_label
@@ -14,6 +15,25 @@ BACKDROPS = {'Alpine light':'a', 'Rainlight architecture':'b', 'Contour atlas':'
 
 AUSTIN_SCENERY = {'Sunny':'sunny', 'Partly cloudy':'partly-cloudy', 'Cloudy':'cloudy',
                  'Raining':'rain', 'Thunderstorms':'thunderstorm', 'Windy':'windy'}
+
+_CHICAGO_PLACES = {
+    'chicago',
+    'chicago, illinois',
+    'chicago, il',
+    'chicago, illinois, united states',
+    'chicago, il, united states',
+    'chicago, illinois, us',
+    'chicago, il, us',
+    'chicago, illinois, usa',
+    'chicago, il, usa',
+}
+
+
+def _is_chicago(place: object) -> bool:
+    """Match the geocoder label and common manually entered equivalents."""
+    if not isinstance(place, str):
+        return False
+    return ', '.join(part.strip() for part in place.casefold().split(',')) in _CHICAGO_PLACES
 
 
 def austin_scenery(condition, selection='Automatic'):
@@ -101,6 +121,10 @@ def present(region, context, width_percent, settings, sky):
     label_html = f'<div class="eyebrow">{label}</div>' if label else ''
     place = escape(data.get('place', '') if isinstance(data.get('place'), str) else '')
     scenic = key.startswith('austin-')
+    chicago = key == 'default' and (_is_chicago(data.get('place')) or data.get('bundled_locale') == 'chicago')
+    nearby_austin = data.get('nearby_art') == 'austin'
+    austin = key == 'default' and not chicago and (data.get('bundled_locale') == 'austin' or nearby_austin)
+    locale = 'austin' if scenic else 'chicago' if chicago else ''
     scenery = austin_scenery(condition, settings.get('scenery', 'Automatic')) if scenic else ''
     image = f'austin/{key.removeprefix("austin-")}-{scenery}.png' if scenic else f'{key}-background.png'
     background = sky if key == 'default' else f'<img class="backdrop" src="/static/weather-templates/{image}" alt="">'
@@ -111,6 +135,31 @@ def present(region, context, width_percent, settings, sky):
         background = background.replace("<script>", _STORM_BANK.replace('class="storm-bank weather-motion"', 'class="storm-bank weather-motion" data-period="54"') + "<script>", 1)
     if key == 'default' and motion_class == 'thunderstorms':
         background += '<div class="storm-flash"><svg viewBox="0 0 640 480" aria-hidden="true"><path d="M460 0L420 65L444 61L397 130L419 124L375 215" fill="none" stroke="#e7f3ff" stroke-width="3"/><path d="M420 65L390 73L365 110" fill="none" stroke="#d6ecff" stroke-width="1.5"/></svg></div>'
+    if chicago:
+        phase = 'day' if is_day else 'night'
+        background = f'<img class="backdrop" src="/static/weather-templates/chicago/skyline-{phase}.jpg" alt="">' + background
+    if austin:
+        locale = 'local-photo'
+        scenery = austin_scenery(condition, 'Automatic')
+        background = f'<img class="backdrop" src="/static/weather-templates/austin/skyline-{scenery}.png" alt="">' + background
+    photo = data.get('locale_photo')
+    photo_credit = 'Background: Austin skyline' if austin and nearby_austin else ''
+    if key == 'default' and not chicago and not austin and isinstance(photo, dict):
+        photo_key = photo.get('key', '')
+        source = photo.get('source', '')
+        license_url = photo.get('license_url', '')
+        if (isinstance(photo_key, str) and re.fullmatch(r'[0-9a-f]{64}', photo_key)
+                and isinstance(source, str) and source.startswith('https://commons.wikimedia.org/wiki/File:')
+                and isinstance(license_url, str) and license_url.startswith('https://creativecommons.org/licenses/')):
+            locale = 'local-photo'
+            route = 'device-weather-photo' if snapshot.source_id == 'device_weather' else 'weather-photo'
+            background = f'<img class="backdrop" src="/{route}/{photo_key}" alt="">' + background
+            artist = escape(str(photo.get('artist', '')))
+            license_name = escape(str(photo.get('license', '')))
+            photo_credit = (f'<a class="photo-author" title="Photo by {artist}" href="{escape(source)}"'
+                            f' target="_blank" rel="noopener noreferrer">Photo by {artist}</a>'
+                            f' <span aria-hidden="true">·</span> '
+                            f'<a href="{escape(license_url)}" target="_blank" rel="noopener noreferrer">{license_name}</a>')
     parts = [background, '<div class="veil"></div>',
              f'<header><div>{label_html}<div class="location">{place}</div></div>'
              f'<div class="date">{time_text}</div></header>']
@@ -123,7 +172,8 @@ def present(region, context, width_percent, settings, sky):
                 details.append(f'{title} {value:g}{suffix}')
         # Two lines, matching the selected compositions without inventing fields.
         metrics = '<br>'.join(' · '.join(details[i:i+2]) for i in range(0,len(details),2))
-        parts.append(f'<main class="current"><div class="reading">{icon_svg(condition,is_day)}'
+        current_icon = icon_svg(condition, is_day, animated=settings['animateCurrentIcon'] is True)
+        parts.append(f'<main class="current"><div class="reading">{current_icon}'
                      f'<div class="temp">{temperature:g}<span class="unit">°</span></div></div>'
                      f'<div class="condition">{escape(condition_label(condition,is_day))}</div>'
                      f'<div class="metrics">{metrics}</div></main>')
@@ -150,7 +200,10 @@ def present(region, context, width_percent, settings, sky):
             credit = ('<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>'
                       ' · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>')
             caption = f'{caption} · {credit}' if caption else f'Weather data: {credit}'
-        if caption:
+        if photo_credit:
+            reading = f'<div>{caption}</div>' if caption else ''
+            parts.append(f'<div class="reading-time">{reading}<div class="photo-credit">{photo_credit}</div></div>')
+        elif caption:
             parts.append(f'<div class="reading-time">{caption}</div>')
         if len(days) < 5: notices.append('Forecast incomplete' if days else 'Forecast unavailable')
         if notices: parts.append(f'<div class="notice">{" · ".join(notices)}</div>')
@@ -159,6 +212,6 @@ def present(region, context, width_percent, settings, sky):
                      '<span>Waiting for a successful source update.</span>'
                      '<span>No current readings or forecast.</span></div>')
     return (f'<div class="w-inner mode-{region.sizeMode} weather-fill" data-layout="{"half" if half else "full"}">'
-            f'<div class="weather-template {key} {"austin" if scenic else ""} {"degraded" if degraded else ""} {"long-place" if long_place else ""} {motion_class if key == "default" else ""} {"half" if half else "full"}" data-template="{escape(template)}" '
+            f'<div class="weather-template {key} {locale} {"degraded" if degraded else ""} {"long-place" if long_place else ""} {motion_class if key == "default" else ""} {"half" if half else "full"}" data-template="{escape(template)}" '
             f'data-motion="{settings["animation"]}" data-scenery="{scenery}" data-night="{str(not is_day).lower()}">'
             + ''.join(parts) + (_STORM_SCRIPT if key == 'default' and motion_class == 'thunderstorms' else '') + '</div></div>')

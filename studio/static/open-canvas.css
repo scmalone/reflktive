@@ -128,6 +128,22 @@ html:has(.open-canvas) { background: #0d1c2c; }
   background: #000;
 }
 .open-canvas #preview[hidden] { display: none; }
+/* Markup feedback: draw on the preview, save to the feedback inbox. The
+   modal lives on <body> so an editor re-render cannot remove it. */
+.oc-markup-modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 24px; background: #000000d9; }
+.oc-markup-modal[hidden] { display: none; }
+.oc-markup-panel { width: min(1200px, 94vw); max-height: 94vh; overflow: auto; background: #203d55; color: #eff7ff; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px #0008; font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+.oc-markup-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.oc-markup-tools button { border: 1px solid #2c465e; border-radius: 8px; background: #12263b; color: #eff7ff; font: inherit; padding: 6px 12px; cursor: pointer; }
+.oc-markup-tools button:hover { border-color: #80dce3; }
+.oc-markup-tools button[aria-pressed="true"] { background: #80dce3; color: #0d2233; border-color: #80dce3; }
+.oc-markup-tools .oc-markup-save { background: #80dce3; color: #0d2233; border-color: #80dce3; font-weight: 600; }
+.oc-markup-note { display: flex; align-items: center; gap: 6px; color: #a4bdd1; }
+.oc-markup-note input { width: 220px; border: 1px solid #2c465e; border-radius: 8px; background: #12263b; color: #eff7ff; font: inherit; padding: 6px 10px; }
+.oc-markup-status { flex: 1; min-width: 140px; color: #a4bdd1; font-size: 13px; }
+.oc-markup-stage { position: relative; align-self: center; max-width: 100%; background: #000; border-radius: 8px; overflow: hidden; }
+.oc-markup-stage img { display: block; width: 100%; height: auto; }
+.oc-markup-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .open-canvas .oc-region-layer { position: absolute; inset: 0; }
 .open-canvas .oc-drop-target {
   position: absolute;
@@ -260,9 +276,6 @@ html:has(.open-canvas) { background: #0d1c2c; }
 .open-canvas .oc-template[aria-pressed="true"] { border-color: var(--oc-accent); box-shadow: 0 0 0 1px var(--oc-accent); }
 .open-canvas .oc-timer-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .open-canvas .oc-timer-actions button { flex: 1; }
-.open-canvas .oc-more { margin-top: 16px; border-top: 1px solid var(--oc-divider); padding-top: 12px; }
-.open-canvas .oc-more summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; font-weight: 600; }
-.open-canvas .oc-more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
 .open-canvas .oc-empty {
   display: flex;
   align-items: center;
@@ -365,8 +378,7 @@ html:has(.open-canvas) { background: #0d1c2c; }
 @media (max-width: 768px) {
   .open-canvas { padding: 16px; }
   .open-canvas .oc-selected-grid { grid-template-columns: 1fr; }
-  .open-canvas .oc-more-grid { grid-template-columns: 1fr; }
-  .open-canvas .oc-shelf {
+    .open-canvas .oc-shelf {
     display: flex;
     overflow-x: auto;
     padding-bottom: 6px;
@@ -467,4 +479,78 @@ html:has(.open-canvas) { background: #0d1c2c; }
     grid-template-columns: auto auto 1fr;
   }
   .open-canvas .oc-output small { grid-column: auto; justify-self: end; }
+}
+
+/* Widget editor pass (2026-12-05) */
+.open-canvas .oc-canvas-card { max-width: 860px; margin-left: auto; margin-right: auto; }
+.open-canvas .oc-titlebar { margin-bottom: 10px; }
+.open-canvas .oc-toolbar { margin-bottom: 10px; }
+.open-canvas .oc-menu { position: relative; }
+.open-canvas .oc-menu summary {
+  list-style: none; cursor: pointer; min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center;
+  border: 1px solid var(--oc-divider); border-radius: 8px; background: var(--oc-surface);
+}
+.open-canvas .oc-menu summary::-webkit-details-marker { display: none; }
+.open-canvas .oc-menu-list {
+  position: absolute; right: 0; top: 46px; z-index: 50; display: grid; gap: 6px; min-width: 180px; padding: 10px;
+  border: 1px solid var(--oc-divider); border-radius: 10px; background: var(--oc-surface); box-shadow: 0 16px 40px var(--oc-shadow);
+}
+.open-canvas .oc-menu-list button { text-align: left; }
+.open-canvas .oc-layout-buttons, .open-canvas .oc-seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.open-canvas .oc-layout-buttons button, .open-canvas .oc-seg button { min-width: 64px; }
+.open-canvas button[aria-pressed="true"]:not(.oc-region):not(.oc-shelf-card) {
+  border-color: var(--oc-accent); background: var(--oc-soft); box-shadow: 0 0 0 1px var(--oc-accent);
+}
+.open-canvas .oc-divider { display: inline-flex; align-items: center; gap: 8px; }
+.open-canvas .oc-divider input { width: 140px; }
+.open-canvas .oc-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: start; }
+.open-canvas .oc-fields .oc-wide { grid-column: 1 / -1; }
+.open-canvas .oc-field-label { display: flex; align-items: baseline; gap: 10px; color: var(--oc-secondary); font-size: 13px; font-weight: 600; }
+.open-canvas .oc-saved { color: var(--oc-success); font-size: 12px; font-weight: 600; }
+.open-canvas .oc-switch { display: inline-flex; align-items: center; gap: 10px; padding: 0 12px 0 8px; }
+.open-canvas .oc-switch-track { position: relative; width: 34px; height: 18px; border-radius: 9px; background: var(--oc-divider); flex: none; }
+.open-canvas .oc-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .12s; }
+.open-canvas .oc-switch[aria-checked="true"] .oc-switch-track { background: var(--oc-accent); }
+.open-canvas .oc-switch[aria-checked="true"] .oc-switch-track::after { left: 18px; }
+.open-canvas .oc-switch-row { display: flex; align-items: center; gap: 10px; }
+.open-canvas .oc-location { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.open-canvas button.oc-large { min-height: 52px; padding: 0 24px; font-size: 16px; font-weight: 600; }
+.open-canvas button.oc-link { border: 0; background: transparent; color: var(--oc-accent); text-decoration: underline; min-height: 32px; }
+.open-canvas .oc-minutes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.open-canvas .oc-minutes input { width: 90px; }
+.open-canvas .oc-minutes .oc-timer-actions { margin-left: 12px; }
+.open-canvas .oc-minutes .oc-timer-actions button { flex: none; }
+@media (max-width: 768px) { .open-canvas .oc-fields { grid-template-columns: 1fr; } }
+.open-canvas .oc-fields .oc-template-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 768px) { .open-canvas .oc-fields .oc-template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* The empty canvas offers Add widget. Sources stays beside More. */
+.open-canvas .oc-titlebar-actions { display: flex; align-items: center; gap: 8px; }
+.open-canvas .oc-add-card {
+  flex-direction: column;
+  gap: 4px;
+  border: 1px dashed var(--oc-accent);
+  background: rgba(128, 220, 227, .06);
+  color: var(--oc-text);
+}
+.open-canvas .oc-add-card:hover { background: rgba(128, 220, 227, .12); }
+.open-canvas .oc-add-plus { font-size: 44px; line-height: 1; color: var(--oc-accent); }
+.open-canvas .oc-add-card strong { font-size: 18px; }
+.open-canvas .oc-add-card small { color: var(--oc-secondary); font-size: 13px; }
+@media (min-width: 1000px) {
+  .open-canvas {
+    --oc-editor-width: clamp(760px, calc((100svh - 400px) * 8 / 3), 1280px);
+  }
+  .open-canvas:has(> .oc-selected) > .oc-canvas-card,
+  .open-canvas > .oc-selected {
+    max-width: var(--oc-editor-width);
+    margin-inline: auto;
+  }
+  .open-canvas .oc-fields .oc-template-grid {
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  }
+  .open-canvas .oc-clock-fields {
+    grid-template-columns: 1fr 2.15fr .7fr .7fr 1.1fr;
+    column-gap: 12px;
+  }
 }

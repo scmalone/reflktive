@@ -37,14 +37,14 @@ def test_half_layout_attribute_and_full_layout_attribute():
     assert 'data-layout="half"' in render_sessions(Region(widget="sessions"), _ctx([]), width_percent=99)
 
 
-def test_half_row_is_name_then_sub_line_with_harness_and_no_pill():
+def test_half_row_is_name_then_status_pill_and_harness():
     html = _half([_row("refactor-auth", "waiting on input", "claude-code")])
     assert (
         '<div class="session-row" data-status="waiting on input">'
         '<span class="session-name">refactor-auth</span>'
-        '<span class="session-sub">waiting on input &middot; Claude</span></div>'
-    ).replace("&middot;", "·") in html
-    assert "session-harness" not in html and "session-status" not in html
+        '<span class="session-sub"><span class="session-status">waiting on input</span> · Claude</span></div>'
+    ) in html
+    assert "session-harness" not in html
     assert html.index("session-name") < html.index("session-sub")
 
 
@@ -52,7 +52,7 @@ def test_half_sub_line_without_harness_is_status_alone():
     row = _row("x", "done")
     row["harness"] = None
     html = _half([row])
-    assert '<span class="session-sub">done</span>' in html
+    assert '<span class="session-sub"><span class="session-status">done</span></span>' in html
     assert "·" not in html
 
 
@@ -103,7 +103,7 @@ def test_half_missing_name_keeps_em_dash():
 
 def test_full_width_markup_is_base_markup_plus_the_attribute():
     html = render_sessions(Region(widget="sessions"), _ctx([_row("one", "done", "codex")]))
-    assert html == (
+    inner = (
         '<div class="w-inner mode-contain sessions-fill" data-layout="full">'
         '<div class="sessions-list">'
         '<div class="session-row" data-status="done">'
@@ -111,6 +111,9 @@ def test_full_width_markup_is_base_markup_plus_the_attribute():
         '<span class="session-name">one</span>'
         '<span class="session-status">done</span></div></div></div>'
     )
+    # Observatory frame: the sessions body is unchanged inside it.
+    assert html.startswith('<div class="obs-frame">')
+    assert f'<div class="obs-body">{inner}</div>' in html
 
 
 def test_dispatch_forwards_width_percent_to_sessions():

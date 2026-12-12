@@ -1,7 +1,6 @@
 import json
-import pytest
 from studio.ops import apply_op
-from studio.scene import Scene, Region, Split, Canvas, clamp_split_percent
+from studio.scene import Scene, Region, clamp_split_percent
 from studio.store import SceneStore
 
 
@@ -111,6 +110,7 @@ def test_legacy_region_without_settings_loads_with_full_defaults():
     assert scene.regions[0].settings == {
         "label": "",
         "showWind": True, "template": "Default", "animation": "Animated", "scenery": "Automatic",
+        "animateCurrentIcon": False,
     }
 
 

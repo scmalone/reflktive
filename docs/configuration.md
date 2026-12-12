@@ -6,7 +6,23 @@ Open **Sources** in the editor to set up Weather, Sports scores, or AI usage. Sa
 
 ## Weather
 
-In **Sources → Weather**, find a city or ZIP code, choose the matching place and select **Save weather**. If lookup is unavailable, enter the coordinates and a display label. For manual edits, set `weather.location` to decimal `latitude,longitude` within -90..90 and -180..180, and `weather.place` to a short display label. Replace the example's synthetic `0,0` before using it. Missing or invalid settings show a setup state without contacting the weather provider. An enabled source requests Open-Meteo forecasts at most hourly in normal operation. Reflktive does not use automatic location detection.
+In **Sources → Weather**, find a city or ZIP code, choose the matching place and select **Save weather**. If lookup is unavailable, enter the coordinates and a display label. For manual edits, set `weather.location` to decimal `latitude,longitude` within -90..90 and -180..180, and `weather.place` to a short display label. Replace the example's synthetic `0,0` before using it. Missing or invalid settings show a setup state without contacting the weather provider. An enabled source requests Open-Meteo forecasts at most hourly in normal operation.
+
+To follow the Mac, turn on **Allow Automatic Weather to follow this Mac** in Sources, grant macOS Location permission, and select the **Automatic** Weather style. Studio uses approximate coordinates for the Open-Meteo forecast. It can refresh with the editor closed while an Automatic Weather widget is on the active scene. **Find a local photo online when bundled art is unavailable** is a separate opt-in and sends the selected city and its public place ID to Wikimedia.
+
+## Data providers
+
+In **Sources → Providers**, select **Set up** on a built-in example or **Add provider** to import a local JSON manifest. Test the mapping before enabling polling. Providers make public HTTPS JSON requests without credentials. Removing an imported manifest stops polling. Widgets using it show that the source is unavailable.
+
+## Scene schedules
+
+Create or edit `rules.json` in the application data directory and restart Studio. This example shows saved Scene B on weekdays from 09:00 until 17:00 local time:
+
+```json
+{"rules":[{"if":{"time":{"start":"09:00","end":"17:00","days":["mon","tue","wed","thu","fri"]}},"show":2}]}
+```
+
+Saved scenes A through D are numbered 1 through 4. Omit `days` for every day. A start later than the end makes an overnight window and uses the start day's weekday. Use **Advanced → Automation** to show a scene manually or resume automation.
 
 ## Sports
 
@@ -23,6 +39,10 @@ Use actual ESPN identifiers for the team you want. Path identifiers must start w
 In **Sources → AI usage**, enable the providers you already configured and save. Usage polling is off unless `usage.enabled` is true. It requires a separately installed, compatible `quota-axi` tool and its existing provider setup. Studio does not install it, sign in, refresh credentials or run an authentication flow. If unavailable, the widget shows its unavailable state.
 
 `usage.executable` defaults to `quota-axi` on PATH. For launchd, prefer a full executable path because the service PATH may be minimal. Paths with spaces are passed as one argument. `usage.providers` selects one or both of `codex` and `claude`; it must be nonempty and contain no duplicates. Studio uses `--no-credential-refresh`. The child inherits the process environment and an explicit executable directory is prepended to PATH for script interpreters; secrets are never added to the repository.
+
+## Agent sessions
+
+In **Sources**, Agent sessions shows one row per session that posts to Studio. Configure the [Claude Code hook](../scripts/claude-code-hook.py) in your harness or call the [notification script](../scripts/notify-studio.sh) from another local program. Studio does not read transcripts, and a session appears only after its first event; without a hook the widget shows an empty list.
 
 ## Requests and storage
 

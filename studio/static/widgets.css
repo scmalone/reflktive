@@ -1,12 +1,12 @@
-/* Shared widget visual identity (used by every studio variant).
+/* Shared widget visual identity (panel output and both editors).
    Ported from prototypes/studio-visual-language-prototype.html's shared
    block (the ".widget"/".w-inner"/".clock-*"/".photo-*" rules, not
    prefixed .A/.B); the agent card rules were removed with the U6
    retirement and the clock block was restyled in U6. */
 
 /* Bare-canvas layout (used by compose_canvas_html for panel output, which
-   links only this stylesheet — no .A/.B studio-shell chrome). The .A/.B
-   variants in console.css/workbench.css restate .canvas/.region/.divider
+   links only this stylesheet — no .A studio-shell chrome). The .A
+   Console in console.css restates .canvas/.region/.divider
    for the browser-editor page; those are cosmetic overrides layered on
    top of this base, not a replacement for it. */
 html,body{margin:0}
@@ -42,10 +42,13 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
    shrinks the time instead of overflowing it, and the date wraps. */
 :root{--clock-font-size:min(62cqh,24cqw)}
 .clock{position:absolute;inset:0;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-variant-numeric:tabular-nums}
-.clock-time{font-size:calc(var(--clock-font-size) * var(--clock-scale, 1));font-weight:800;letter-spacing:-.03em;line-height:1;white-space:nowrap}
-.clock-seconds{font-size:.38em;font-weight:700;opacity:.8}
-.clock-ampm{font-size:.25em;font-weight:700;opacity:.8;margin-left:.4em}
-.clock-label{font-size:20px;opacity:.55;text-transform:uppercase;letter-spacing:.14em;font-weight:600;margin-bottom:16px}
+/* Cap the requested time size to the space for a full readout, including
+   seconds and AM/PM. A two-line title uses at most 64px of the stack. */
+.clock-time{font-size:max(16px,min(calc(var(--clock-font-size) * var(--clock-scale, 1) * var(--clock-face-scale, 1)),var(--clock-width-limit,30cqw),calc(100cqh - var(--clock-label-space,0px) - var(--clock-face-space,12px))));font-weight:800;letter-spacing:-.03em;line-height:1;white-space:nowrap}
+.clock:has(.clock-label){--clock-label-space:64px}
+.clock-seconds{font-size:max(16px,.38em);font-weight:700;opacity:.8}
+.clock-ampm{font-size:max(16px,.25em);font-weight:700;opacity:.8;margin-left:.4em}
+.clock-label{max-width:100%;font-size:20px;line-height:24px;opacity:.55;text-transform:uppercase;letter-spacing:.14em;font-weight:600;margin-bottom:16px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 /* U34: the hero time fills about 62% of the region height (width-bound at
    half width); the date sits beneath it in mixed case, about a fifth of the
    time's size, long form at full width and short at half. */
@@ -99,18 +102,16 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 .w-inner[data-layout="half"] .session-sub{flex:none;font-size:max(16px,min(36px,10cqh));font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8b96a5;overflow-wrap:anywhere}
 .w-inner[data-layout="half"] .session-row[data-status="waiting on input"] .session-sub{color:#ffb454}
 .w-inner[data-layout="half"] .session-more{flex:none;font-size:16px;font-weight:700;letter-spacing:.06em;color:#8b96a5;padding:0 18px}
-/* Push data (U17): titled key/value rows from one pushed dataset. Fills the
-   region; short keys on the left, large values on the right. Rows start at
-   84px and shrink evenly when more rows must fit; each row is a size
-   container, so its text scales with the row height (cqh) instead of being
-   cut off. Keys and values wrap and shrink to fit (U29); the title, error
-   and empty lines stay single-line with an ellipsis. */
-.w-inner.push-fill{width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;box-sizing:border-box;padding:14px 20px;font-family:-apple-system,sans-serif}
+/* Push data (U17): natural row heights keep wrapped text inside its row.
+   The renderer measures the stack and lowers --push-size before hiding rows. */
+.w-inner.push-fill{width:100%;height:100%;display:flex;flex-direction:column;justify-content:safe center;gap:10px;box-sizing:border-box;padding:14px 20px;font-family:-apple-system,sans-serif;--push-size:48px}
 .push-title{flex:none;font-size:20px;letter-spacing:.06em;opacity:.6;font-weight:700;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.push-rows{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px}
-.push-row{flex:0 1 84px;min-height:0;container-type:size;display:flex;align-items:center;gap:18px;padding:0 16px;box-sizing:border-box;border-radius:12px;background:#ffffff0d;overflow:hidden}
-.push-key{flex:0 1 auto;max-width:45%;font-size:max(16px,min(22px,50cqh));font-weight:600;opacity:.6;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.push-value{flex:1 1 0;min-width:0;text-align:right;font-size:max(16px,min(48px,65cqh));font-weight:700;line-height:1.1;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.push-rows{flex:none;display:flex;flex-direction:column;gap:6px}
+.push-rows:not(:has(.push-row:not([hidden]))){display:none}
+.push-row{min-height:calc(var(--push-size) * 1.75);display:flex;align-items:center;gap:18px;padding:3px 16px;box-sizing:border-box;border-radius:12px;background:#ffffff0d}
+.push-row[hidden]{display:none}
+.push-key{flex:0 1 auto;min-width:0;max-width:45%;font-size:min(22px,var(--push-size));font-weight:600;opacity:.6;overflow-wrap:normal}
+.push-value{flex:1 1 0;min-width:0;text-align:right;font-size:var(--push-size);font-weight:700;line-height:1.1;overflow-wrap:anywhere}
 .push-more{flex:none;font-size:16px;opacity:.55;padding:0 16px}
 .push-error{flex:none;font-size:18px;color:#ff7b72;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .push-empty{flex:none;font-size:26px;opacity:.7;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -151,6 +152,40 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 /* U36 procedural sky */
 .weather-condition-icon{position:relative;z-index:1;width:min(18cqh,96px);height:auto;flex:none;filter:drop-shadow(0 3px 8px rgba(4,14,30,.22))}
 .weather-fill[data-layout="half"] .weather-condition-icon{width:min(10cqw,44px)}
+@media (prefers-reduced-motion: no-preference) {
+  .weather-icon-animated .weather-glyph-sun {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: weather-icon-sun 32s linear infinite;
+  }
+  .weather-icon-animated .weather-glyph-cloud {
+    animation: weather-icon-drift 5s ease-in-out infinite alternate;
+  }
+  .weather-icon-animated .weather-glyph-precipitation > line {
+    animation: weather-icon-rain .85s linear infinite;
+  }
+  .weather-icon-animated .weather-glyph-precipitation > path {
+    animation: weather-icon-snow 2.8s ease-in-out infinite alternate;
+  }
+  .weather-icon-animated .weather-glyph-precipitation > :nth-child(3n + 2) {
+    animation-delay: -.28s;
+  }
+  .weather-icon-animated .weather-glyph-precipitation > :nth-child(3n) {
+    animation-delay: -.56s;
+  }
+}
+@keyframes weather-icon-sun { to { transform: rotate(360deg) } }
+@keyframes weather-icon-drift { to { transform: translateX(3px) } }
+@keyframes weather-icon-rain {
+  0% { translate: 2px -7px; opacity: 0 }
+  18%, 76% { opacity: 1 }
+  100% { translate: -2px 7px; opacity: 0 }
+}
+@keyframes weather-icon-snow {
+  from { translate: -3px -1px }
+  to { translate: 4px 1px }
+}
+
 .weather-scene .weather-cloud,.weather-scene .weather-orb,.weather-scene .weather-rain,.weather-scene .weather-rain-shimmer,.weather-scene .weather-snow,.weather-scene .weather-fog,.weather-scene .weather-lightning,.weather-scene .weather-stars{position:absolute;pointer-events:none}
 .weather-cloud{height:auto;aspect-ratio:1;animation-name:weather-cloud-drift;animation-timing-function:linear;animation-iteration-count:infinite}
 .weather-cloud svg{display:block;width:100%;height:auto;filter:blur(4px)}
@@ -212,7 +247,6 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 .timer-arc{fill:none;stroke:#5b8cff;stroke-width:6;stroke-linecap:round}
 .timer-fill[data-status="paused"] .timer-arc{stroke:#ffb454}
 .timer-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh;text-align:center}
-.timer-kicker{font-size:max(16px,6cqw);font-weight:700;letter-spacing:.04em;opacity:.7;white-space:nowrap}
 .timer-digits{font-size:26cqw;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .timer-digits[data-long]{font-size:19cqw}
 .timer-total{font-size:max(16px,7cqw);opacity:.6;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -302,7 +336,6 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 .widget[data-align-h="start"] .media-placeholder{align-items:flex-start}
 .widget[data-align-h="end"] .media-placeholder{align-items:flex-end}
 .media-placeholder .media-icon{font-size:44px;color:#5b8cff}
-.media-placeholder .media-live{font-size:14px;letter-spacing:.14em;color:#ff7b72}
 .plugin-placeholder .media-icon{color:#d2a8ff}
 
 .photo-frame{--align-x:50%;--align-y:50%;width:100%;height:100%;background:linear-gradient(135deg,#2a3a55 0%,#1a2436 40%,#0e141f 100%);
@@ -318,8 +351,8 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 :root{--state-pill-font-size:24px}
 .state-pill{position:absolute;top:.55em;right:.7em;z-index:2;padding:.28em .6em;border-radius:.4em;background:#0d121add;color:#8b96a5;font-family:-apple-system,sans-serif;font-weight:600;font-size:var(--state-pill-font-size);line-height:1;letter-spacing:.04em}
 .widget[data-source-state="error"] > .state-pill{color:#ff7b72}
-.widget[data-source-state="idle"] > .w-inner{opacity:.45}
-.widget[data-source-state="error"] > .w-inner{opacity:.45}
+.widget[data-source-state="idle"] > .w-inner,.widget[data-source-state="idle"] > .obs-frame .obs-body{opacity:.45}
+.widget[data-source-state="error"] > .w-inner,.widget[data-source-state="error"] > .obs-frame .obs-body{opacity:.45}
 .state-unavailable{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:100%;height:100%;box-sizing:border-box;text-align:center;font-family:-apple-system,sans-serif}
 .state-unavailable-title{font-size:44px;font-weight:800;line-height:1}
 /* U29: the reason wraps against the widget box (the nearest size container
@@ -414,6 +447,9 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 .sports-line{font-size:max(16px,min(7.9cqh,3cqw));font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sports-meta{font-size:max(16px,min(5.8cqh,2.2cqw));opacity:.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* U34: the opponent's mark beside its name and the records. */
+/* NEXT text starts on one line and wraps only if it still overflows at 16px. */
+.sports-next .sports-line,.sports-fill[data-layout="half"] .sports-off .sports-meta{overflow:visible;text-overflow:clip}
+.sports-next .sports-line[data-wrap],.sports-fill[data-layout="half"] .sports-off .sports-meta[data-wrap]{white-space:normal;overflow-wrap:anywhere}
 .sports-opp{position:relative;display:flex;flex-direction:row;align-items:center;gap:1.6cqw;min-width:0}
 .sports-opp .sports-mark{width:min(15cqh,6cqw);height:min(15cqh,6cqw);font-size:max(16px,min(4.4cqh,1.7cqw))}
 .sports-opp-text{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.6cqh}
@@ -427,7 +463,6 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 .sports-fill[data-layout="half"] .sports-opp{gap:3cqw}
 .sports-fill[data-layout="half"] .sports-opp .sports-mark{width:min(15cqh,12cqw);height:min(15cqh,12cqw);font-size:max(16px,min(4.4cqh,3.4cqw))}
 .sports-fill[data-layout="half"] .sports-rec{font-size:max(16px,min(3.8cqh,3cqw))}
-.sports-fill[data-layout="half"] .sports-opp-text .sports-meta{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 /* U28 sports toast: the U13 strip in the credited team's color. */
 .work-toast.sports-toast{border-top-color:var(--team,#3fb950);display:flex;align-items:center;justify-content:center;gap:18px;text-align:left}
 .sports-toast-logo{width:44px;height:44px;object-fit:contain;flex:none}
@@ -656,10 +691,51 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 .weather-template.austin.half .forecast{padding:8px 6px}
 .weather-template.austin .backdrop{object-position:center}
 
+/* Chicago's Default backdrop sits below the live condition and motion layers. */
+.weather-template.default.chicago .weather-scene{background:transparent!important}
+.weather-template.default.chicago .weather-cloud{filter:blur(16px) opacity(.45)}
+.weather-template.default.chicago .storm-bank{opacity:.55}
+.weather-template.default.chicago .backdrop{filter:none}
+.weather-template.default.chicago:is(.rain,.thunderstorms,.snow,.haze) .backdrop{filter:brightness(.66) saturate(.58)}
+.weather-template.default.chicago.half .backdrop{object-position:82% center}
+.weather-template.default.chicago .veil{background:linear-gradient(90deg,#041624b3,transparent 75%),linear-gradient(0deg,#041624,transparent 50%),linear-gradient(180deg,#04162488,transparent 25%)}
+.weather-template.default.chicago header,.weather-template.default.chicago .current{text-shadow:0 2px 8px #041624dd}
+.weather-template.default.chicago .current{top:92px;left:44px;text-align:left}
+.weather-template.default.chicago.half .current{left:28px}
+.weather-template.default.chicago .reading{height:138px;justify-content:flex-start;gap:18px}
+.weather-template.default.chicago .temp{font-size:124px}
+.weather-template.default.chicago.half .temp{font-size:104px}
+.weather-template.default.chicago .current svg{width:120px;height:120px}
+.weather-template.default.chicago.half .current svg{width:96px;height:96px}
+.weather-template.default.chicago .condition{font-size:28px}
+.weather-template.default.chicago .metrics{font-size:18px}
+.weather-template.default.chicago.degraded .reading{height:112px}
+.weather-template.default.chicago.degraded .temp{font-size:90px}
+.weather-template.default.chicago.degraded .current svg{width:80px;height:80px}
+.weather-template.default.chicago .reading-time a{color:#b6dcff}
+.weather-template.default.chicago[data-motion="Paused"] .weather-motion{animation-play-state:paused!important}
+
+.weather-template.default.local-photo .weather-scene{background:transparent!important}
+.weather-template.default.local-photo .veil{background:linear-gradient(90deg,#041624b3,transparent 90%),linear-gradient(0deg,#041624,transparent 65%),linear-gradient(180deg,#04162488,transparent 30%)}
+.weather-template.default.local-photo.half .backdrop{object-fit:contain}
+.weather-template.default.local-photo .reading-time a{color:#d6e9f9}
+.weather-template.default.local-photo:has(.photo-credit) .reading-time{bottom:8px;display:grid;gap:2px}
+.weather-template.default.local-photo .photo-credit{display:flex;justify-content:center;gap:6px;white-space:nowrap}
+.weather-template.default.local-photo .photo-author{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.weather-template.default.local-photo:has(.photo-credit) .forecast{bottom:56px;height:86px;padding-top:8px}
+.weather-template.default.local-photo:has(.photo-credit) .reading{height:138px}
+.weather-template.default.local-photo:has(.photo-credit) .current svg{width:128px;height:128px}
+.weather-template.default.local-photo.full:not(.degraded):has(.photo-credit) .temp{font-size:128px}
+.weather-template.default.local-photo.half:not(.degraded):has(.photo-credit) .temp{font-size:109px}
+.weather-template.default.local-photo.degraded:has(.photo-credit) .notice{bottom:148px}
+.device-weather-fallback{position:absolute;top:66px;left:28px;right:28px;z-index:1;font-size:13px;color:#edf5ff;text-shadow:0 1px 4px #000}
+
 /* Observatory widget look (owner pick 2026-11-06, DECISIONS.md; targets
    docs/design/assets/widget-explorations/u2-*.png). A theme layer over the
-   rules above for the six everyday widgets; their markup is unchanged.
-   Weather, photo and push keep their own looks. */
+   rules above for the six everyday widgets, plus the header/body/footer
+   frame added 2026-12-07 (studio/widgets/frame.py): the u2 header bar,
+   meta line, footer pair and health sparklines are structure the theme
+   alone could not add. Weather, photo and push keep their own looks. */
 :root{--obs-bg:#12263b;--obs-ink:#eff7ff;--obs-muted:#a4bdd1;--obs-accent:#80dce3;--obs-line:#2c465e;--obs-surface:#203d55;--obs-good:#94dfbd;--obs-warn:#f3c57c;--obs-crit:#ff9b8f;--ring-codex:var(--obs-accent);--ring-claude:var(--obs-warn)}
 .divider{background:var(--obs-line)}
 .widget:has(.clock,.sys-fill,.usage-card,.sessions-fill,.news-fill,.timer-fill){background:radial-gradient(ellipse at 95% 5%,#25476055,transparent 55%),var(--obs-bg);color:var(--obs-ink);font-family:"Helvetica Neue",Arial,sans-serif}
@@ -692,12 +768,12 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 .widget .session-row[data-status="waiting on input"]{background:#f3c57c1f;border-left-color:var(--obs-warn)}
 .widget :is(.session-harness){color:var(--obs-accent);opacity:1;font-weight:600}
 .widget :is(.session-name){font-weight:600}
-.widget :is(.session-status){border:0;border-radius:999px;background:var(--obs-surface);color:var(--obs-accent);text-transform:none;letter-spacing:0;font-weight:500;padding:6px 16px}
+.widget :is(.session-status){display:inline-block;flex:none;border:0;border-radius:999px;background:var(--obs-surface);color:var(--obs-accent);text-transform:none;letter-spacing:0;font-weight:500;font-size:clamp(18px,24cqh,34px);line-height:1.1;padding:clamp(0px,min(8cqh - 2px,(100cqh - 21px) / 2),10px) 20px}
 .widget .session-row[data-status="waiting on input"] .session-status{color:var(--obs-warn);background:transparent;box-shadow:inset 0 0 0 1px var(--obs-warn)}
 .widget .session-row[data-status="done"] .session-status{color:var(--obs-good)}
 .widget .session-row[data-status="ended"] .session-status{color:var(--obs-muted)}
 .widget .w-inner[data-layout="half"] .session-sub,.widget .w-inner[data-layout="half"] .session-more{color:var(--obs-muted);text-transform:none;letter-spacing:0;font-weight:500}
-.widget .w-inner[data-layout="half"] .session-row[data-status="waiting on input"] .session-sub{color:var(--obs-warn)}
+.widget .w-inner[data-layout="half"] .session-status{font-size:clamp(18px,17cqh,28px);padding:clamp(2px,7cqh - 2px,8px) 18px}
 /* News: accent source, lighter headline weight, muted body. */
 .widget :is(.news-src),.widget :is(.news-row-source){color:var(--obs-accent);opacity:1}
 .widget :is(.news-headline),.widget :is(.news-lead){font-weight:600;letter-spacing:-.02em}
@@ -712,14 +788,51 @@ img.w-inner.mode-actual{width:100%;height:100%;object-fit:none}
 .widget .timer-fill[data-status="paused"] .timer-arc{stroke:var(--obs-warn)}
 .widget :is(.timer-digits){font-weight:400;letter-spacing:-.03em}
 .widget :is(.timer-label){font-weight:500}
-.widget :is(.timer-kicker),.widget :is(.timer-total),.widget :is(.timer-status),.widget :is(.timer-next){color:var(--obs-muted);opacity:1}
+.widget :is(.timer-total),.widget :is(.timer-status),.widget :is(.timer-next){color:var(--obs-muted);opacity:1}
 .widget :is(.timer-done){border-color:var(--obs-good);background:#94dfbd14}
 .widget :is(.timer-done-title){color:var(--obs-good)}
 .widget .sys-grid:not([data-cols="1"],[data-cols="2"]) .sys-tile{border-bottom:0}
 
+/* Observatory frame (2026-12-07): the u2 header bar, body and footer the
+   CSS-only theme could not add. The frame owns the region's padding; the
+   widget body keeps its own layout inside .obs-body. The state pill and the
+   fallback note sit outside the frame, so both move clear of the new bars. */
+.obs-frame{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;padding:22px 32px 18px;font-family:"Helvetica Neue",Arial,sans-serif;color:var(--obs-ink)}
+.obs-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:18px;padding-bottom:12px;border-bottom:1px solid var(--obs-line)}
+.obs-id{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:600;white-space:nowrap}
+.obs-tick{flex:none;width:8px;height:22px;border-radius:3px;background:var(--obs-accent)}
+.obs-meta{min-width:0;font-size:16px;color:var(--obs-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.obs-body{position:relative;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px 0}
+.obs-body > .w-inner{max-width:100%;max-height:100%}
+.obs-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:10px;font-size:16px;color:var(--obs-muted);white-space:nowrap}
+.obs-foot > span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.obs-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--obs-good)}
+.obs-dot[data-tone="warn"]{background:var(--obs-warn)}
+.obs-dot[data-tone="crit"]{background:var(--obs-crit)}
+.obs-dot[data-tone="muted"]{background:var(--obs-muted)}
+.widget:has(.obs-frame) > .state-pill{top:62px}
+.widget:has(.obs-frame) > .fallback-note{bottom:44px}
+@container (max-width:800px){
+  .obs-frame{padding:16px 20px 12px}
+  .obs-head{padding-bottom:9px}
+  .obs-id{font-size:17px}
+  .obs-tick{width:7px;height:18px}
+  .obs-body{padding:8px 0}
+  .widget:has(.obs-frame) > .state-pill{top:52px}
+  .widget:has(.obs-frame) > .fallback-note{bottom:38px}
+}
+/* System health sparklines: the source's short history as a trend line. */
+.sys-spark{flex:none;display:block;width:100%;height:min(36px,13cqh);color:var(--obs-accent)}
+.sys-spark polyline{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.sys-tile[data-level="warn"] .sys-spark{color:var(--obs-warn)}
+.sys-tile[data-level="crit"] .sys-spark{color:var(--obs-crit)}
+
 /* Clock styles share the clock's original date, seconds and size settings. */
 .widget .clock-flip .clock-time,.widget .clock-led .clock-time{letter-spacing:0;font-weight:750}
-.widget .clock-flip .clock-time,.widget .clock-led .clock-time{font-size:calc(var(--clock-font-size) * var(--clock-scale, 1) * .78)}
+.clock-flip,.clock-led{--clock-face-scale:.78;--clock-width-limit:22cqw}
+.clock-crt,.clock-phosphor,.clock-brass{--clock-width-limit:24cqw}
+.clock-ink{--clock-width-limit:24cqw;--clock-face-space:34px}
+.clock-flip{--clock-face-space:40px}
 .flip-digit{display:inline-block;position:relative;padding:.06em .085em;margin:0 .025em;border-radius:.08em;background:linear-gradient(#faf6e9 50%,#dfdacb 50%);color:#16191e}
 .flip-digit::after{content:"";position:absolute;inset:50% 0 auto;border-top:1px solid #16191e90}
 .widget .clock-led{color:#ff6b58}

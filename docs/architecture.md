@@ -1,6 +1,6 @@
 # Architecture
 
-Studio is a local Python service with a browser editor and a native HID output helper. One scene composition produces the runtime frame; the Live preview receives that frame. Open canvas commits edits with revision checks and keeps a browser preview. Debug can preview an unsaved draft on its separate channel.
+Studio is a local Python service with a browser editor (plain scripts in `studio/static/editor/`, mapped in its README) and a native HID output helper. One scene composition produces the runtime frame; the Live preview receives that frame. Open canvas commits edits with revision checks and keeps a browser preview. Debug can preview an unsaved draft on its separate channel.
 
 ```mermaid
 flowchart LR

@@ -14,6 +14,7 @@ import tempfile
 
 CHECK = r'''
 import os
+import re
 from importlib.metadata import distribution
 from pathlib import Path
 import socket
@@ -30,12 +31,15 @@ assert package != source / "studio", f"imported source instead of installed pack
 dist = distribution("reflktive")
 assert package == Path(dist.locate_file("studio")).resolve(), "package differs from installed distribution"
 recorded = {str(path) for path in dist.files or ()}
-for name in ("studio/index.html", "studio/static/app.js", "studio/static/reflktive-icon.png", "studio/native_panel_sender.py"):
+# Every editor script the installed page loads, read from the page itself.
+editor_scripts = re.findall(r'<script src="/static/(editor/[a-z-]+\.js)"></script>', (package / "index.html").read_text())
+assert editor_scripts and editor_scripts[-1] == "editor/start.js", "installed page lists no editor scripts"
+for name in ["studio/index.html", "studio/static/reflktive-icon.png", "studio/native_panel_sender.py"] + [f"studio/static/{s}" for s in editor_scripts]:
     assert name in recorded, f"resource absent from installed distribution record: {name}"
-for name in ("index.html", "static/app.js", "static/open-canvas.css", "static/console.css",
+for name in ["index.html", "static/open-canvas.css", "static/console.css",
              "widget_templates/big_number/manifest.json",
              "widget_templates/big_number/template.html", "native_panel_sender.py",
-             "sample-photos/LICENSES.md", "sample-photos/nature-mountain-lake.jpg"):
+             "sample-photos/LICENSES.md", "sample-photos/nature-mountain-lake.jpg"] + [f"static/{s}" for s in editor_scripts]:
     assert (package / name).is_file(), f"missing packaged resource: {name}"
 assert list((package / "static/weather-templates/austin").glob("*.png"))
 
@@ -63,7 +67,7 @@ with open("studio.log", "w+") as log:
                     log.seek(0)
                     raise AssertionError("installed Studio failed startup: " + log.read())
                 time.sleep(0.1)
-        for path in ("/static/app.js", "/static/open-canvas.css", "/sample-photos/nature-mountain-lake.jpg", "/render"):
+        for path in [f"/static/{s}" for s in editor_scripts] + ["/static/open-canvas.css", "/sample-photos/nature-mountain-lake.jpg", "/render"]:
             with urllib.request.urlopen(base + path, timeout=5) as response:
                 assert response.status == 200, path
     finally:

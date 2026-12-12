@@ -7,6 +7,11 @@ from studio import sandbox_browser
 _executor = ThreadPoolExecutor(max_workers=1)
 
 
+def frame_mime(frame: bytes | None) -> str:
+    """JPEG bytes start with FF D8; every other frame is PNG."""
+    return "image/jpeg" if frame is not None and frame[:2] == b"\xff\xd8" else "image/png"
+
+
 class RenderFailedError(Exception):
     """The render page did not load as a 200, so there is no frame to show.
 

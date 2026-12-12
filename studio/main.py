@@ -97,6 +97,8 @@ def main() -> None:
         rules_path=data_dir() / "rules.json",
         settings_path=data_dir() / "settings.json",
         timers_path=data_dir() / "timers.json",
+        feedback_dir=data_dir() / "feedback",
+        providers_state_path=data_dir() / "providers-state.json",
     )
 
     def cleanup() -> None:

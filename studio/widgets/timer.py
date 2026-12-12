@@ -18,6 +18,7 @@ import time
 
 from studio.scene import Region
 from studio.sources.context import RenderContext
+from studio.widgets.frame import frame
 from studio.timers import (
     SEPARATOR,
     format_duration,
@@ -29,6 +30,8 @@ from studio.timers import (
 )
 
 RING_RADIUS = 45
+_STATUS_WORDS = {"running": "Running", "paused": "Paused", "idle": "Ready", "done": "Done"}
+_STATUS_TONES = {"running": "ok", "paused": "warn", "idle": "muted", "done": "good"}
 
 
 def render_timer(
@@ -49,8 +52,17 @@ def render_timer(
         f'data-status="{html.escape(status)}" data-layout="{layout}">'
     )
     if status == "done":
-        return f"{root}{_done_card(config, view, label)}</div>"
-    return f"{root}{_ring(config, view)}{_side(config, view, label)}</div>"
+        body = f"{root}{_done_card(config, view, label)}</div>"
+    else:
+        body = f"{root}{_ring(view)}{_side(config, view, label)}</div>"
+    return frame(
+        body,
+        title="Timer",
+        meta=_phase_text(config, view),
+        foot_left=_STATUS_WORDS.get(status, status.title()),
+        foot_right=_started_text(view, status),
+        tone=_STATUS_TONES.get(status, "muted"),
+    )
 
 
 def _clock_text(epoch: float) -> str:
@@ -58,16 +70,26 @@ def _clock_text(epoch: float) -> str:
     return f"{t.tm_hour % 12 or 12}:{t.tm_min:02d} {'AM' if t.tm_hour < 12 else 'PM'}"
 
 
-def _ring(config: dict, view: dict) -> str:
+def _phase_text(config: dict, view: dict) -> str:
+    """The frame's meta line: the cycle phase, moved out of the ring so the
+    same words are not shown twice (Observatory, 2026-12-07)."""
+    if not config["cycle"]:
+        return ""
+    phase = "Break" if view["phase"] == "break" else "Focus"
+    return f"{phase} {SEPARATOR} round {view['round']} of {rounds_of(config)}"
+
+
+def _started_text(view: dict, status: str) -> str:
+    if status != "running" or view.get("ends_at") is None or not view.get("total"):
+        return ""
+    return f"Started at {_clock_text(view['ends_at'] - view['total'])}"
+
+
+def _ring(view: dict) -> str:
     total = view["total"]
     left = view["seconds_left"]
     fraction = 1.0 if view["status"] == "idle" or total <= 0 else min(1.0, max(0.0, left / total))
     digits = format_seconds(left)
-    kicker = ""
-    if config["cycle"]:
-        phase = "Break" if view["phase"] == "break" else "Focus"
-        text = f"{phase} {SEPARATOR} round {view['round']} of {rounds_of(config)}"
-        kicker = f'<div class="timer-kicker">{html.escape(text)}</div>'
     long_digits = ' data-long="1"' if len(digits) > 5 else ""
     return (
         f'<div class="timer-ring" data-fraction="{fraction:.3f}">'
@@ -76,7 +98,7 @@ def _ring(config: dict, view: dict) -> str:
         f'<circle class="timer-arc" cx="50" cy="50" r="{RING_RADIUS}" pathLength="100" '
         f'stroke-dasharray="{fraction * 100:.2f} 100" transform="rotate(-90 50 50)"/>'
         "</svg>"
-        f'<div class="timer-center">{kicker}'
+        '<div class="timer-center">'
         f'<div class="timer-digits"{long_digits}>{html.escape(digits)}</div>'
         f'<div class="timer-total">{html.escape("of " + format_seconds(total))}</div>'
         "</div></div>"

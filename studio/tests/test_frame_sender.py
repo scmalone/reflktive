@@ -1,4 +1,3 @@
-import io
 import itertools
 import logging
 import re

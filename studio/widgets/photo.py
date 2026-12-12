@@ -17,6 +17,6 @@ PHOTOS = [
 
 def render_photo(region: Region) -> str:
     photo = PHOTOS[region.photoIndex] if region.photoIndex < len(PHOTOS) else PHOTOS[0]
-    return f'''<div class="photo-frame" data-align-h="{region.alignH}" data-align-v="{region.alignV}">
+    return f'''<div class="photo-frame" data-align-h="center" data-align-v="center">
       <img class="w-inner mode-{region.sizeMode}" src="{photo['file']}" alt="{photo['label']}">
     </div>'''

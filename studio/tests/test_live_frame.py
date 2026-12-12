@@ -10,7 +10,8 @@ from fastapi.testclient import TestClient
 
 from studio import render
 from studio.scene import Scene, Region
-from studio.server import broadcast_safe, create_app
+from studio.server import create_app
+from studio.web import broadcast_safe
 from studio.store import SceneStore
 from studio.widget_specs import WIDGET_SPECS
 from studio.widgets import has_animated_widget
